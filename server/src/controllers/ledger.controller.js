@@ -1,14 +1,14 @@
-const mongoose = require("mongoose");
-const { z } = require("zod");
-const Contact = require("../models/Contact");
-const Entry = require("../models/Entry");
-const VoiceNote = require("../models/VoiceNote");
-const PendingAction = require("../models/PendingAction");
-const ledger = require("../services/ledger.service");
-const apply = require("../pipeline/apply");
+import mongoose from "mongoose";
+import { z } from "zod";
+import Contact from "../models/Contact.js";
+import Entry from "../models/Entry.js";
+import VoiceNote from "../models/VoiceNote.js";
+import PendingAction from "../models/PendingAction.js";
+import * as ledger from "../services/ledger.service.js";
+import * as apply from "../pipeline/apply.js";
 
 const entryBody = z.object({
-  type: z.enum(["CREDIT", "PAYMENT_RECEIVED", "DEBIT", "PAYMENT_MADE"]),
+  type: z.enum(["CREDIT", "ADD_CREDIT", "PAYMENT_RECEIVED", "DEBIT", "ADD_DEBIT", "PAYMENT_MADE"]),
   amountPaise: z.number().int().positive().safe(),
   note: z.string().trim().max(500).optional().default(""),
 }).strict();
@@ -21,7 +21,7 @@ const listQuery = z.object({
 }).passthrough();
 
 function ownerIdOf(req) {
-  return req.user?.ownerId || req.user?._id || req.user?.id;
+  return req.ownerId || req.user?.ownerId || req.user?._id || req.user?.id;
 }
 
 function asyncRoute(handler) {
@@ -98,7 +98,10 @@ async function listPending(req, res) {
 async function confirmPending(req, res) {
   const ownerId = ownerIdOf(req);
   if (invalidId(req.params.id)) throw new ledger.LedgerError("Invalid pending action id");
-  const schema = z.object({ contactId: z.string().optional() }).strict();
+  const schema = z.object({
+    contactId: z.string().refine(mongoose.isValidObjectId).optional(),
+    amountPaise: z.number().int().positive().safe().optional()
+  }).strict();
   const parsed = schema.safeParse(req.body || {});
   if (!parsed.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid confirmation", details: parsed.error.issues } });
   const result = await apply.confirmPendingAction(ownerId, req.params.id, { ...parsed.data, by: String(ownerId) });
@@ -112,4 +115,4 @@ async function cancelPending(req, res) {
   return res.json({ success: true, data: { pending }, message: "Pending action cancelled" });
 }
 
-module.exports = { asyncRoute, listEntries, addManualEntry, undo, listVoiceNotes, listPending, confirmPending, cancelPending };
+export { asyncRoute, listEntries, addManualEntry, undo, listVoiceNotes, listPending, confirmPending, cancelPending };
