@@ -1,9 +1,13 @@
-import { BookOpen, LayoutDashboard, Users } from 'lucide-react'
+import { BookOpen, Clock3, LayoutDashboard, Settings, Smartphone, Users, AudioLines } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const navigation = [
   { label: 'Overview', to: '/', icon: LayoutDashboard },
-  { label: 'Contacts', to: '/contacts', icon: Users },
+  { label: 'Customer Ledger', to: '/contacts', icon: Users },
+  { label: 'Pending', to: '/pending', icon: Clock3 },
+  { label: 'Voice Logs', to: '/voice-logs', icon: AudioLines },
+  { label: 'WhatsApp Connect', to: '/whatsapp', icon: Smartphone },
+  { label: 'Settings', to: '/settings', icon: Settings },
 ]
 
 function AppSidebar({ mobile = false, onNavigate }) {
