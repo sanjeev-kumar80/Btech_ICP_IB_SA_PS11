@@ -5,6 +5,11 @@ import ContactsPage from './pages/ContactsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import SetupPage from './pages/SetupPage.jsx'
+import KhataPage from './pages/KhataPage.jsx'
+import VoiceLogsPage from './pages/VoiceLogsPage.jsx'
+import WhatsAppPage from './pages/WhatsAppPage.jsx'
+import PendingPage from './pages/PendingPage.jsx'
+import SettingsPage from './pages/SettingsPage.jsx'
 
 function App() {
   return (
@@ -16,6 +21,11 @@ function App() {
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="contacts" element={<ContactsPage />} />
+            <Route path="contacts/:id/khata" element={<KhataPage />} />
+            <Route path="voice-logs" element={<VoiceLogsPage />} />
+            <Route path="whatsapp" element={<WhatsAppPage />} />
+            <Route path="pending" element={<PendingPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
