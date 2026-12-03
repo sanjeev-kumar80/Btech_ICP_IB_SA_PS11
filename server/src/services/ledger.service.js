@@ -1,6 +1,6 @@
-const mongoose = require("mongoose");
-const Contact = require("../models/Contact");
-const Entry = require("../models/Entry");
+import mongoose from "mongoose";
+import Contact from "../models/Contact.js";
+import Entry from "../models/Entry.js";
 
 const DIRECTIONS = Object.freeze({
   CREDIT: 1, ADD_CREDIT: 1,
@@ -155,4 +155,4 @@ async function getTotals(ownerId) {
   return { lenaPaise: totals?.lenaPaise || 0, denaPaise: totals?.denaPaise || 0, netPaise: totals?.netPaise || 0 };
 }
 
-module.exports = { DIRECTIONS, LedgerError, addEntry, getBalance, undoEntry, getTotals, rebuildBalance, isTransactionUnsupported };
+export { DIRECTIONS, LedgerError, addEntry, getBalance, undoEntry, getTotals, rebuildBalance, isTransactionUnsupported };

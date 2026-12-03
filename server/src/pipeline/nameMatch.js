@@ -40,4 +40,4 @@ function rankContacts(name, contacts) {
   }).sort((a, b) => b.score - a.score);
 }
 
-module.exports = { normalizeName, jaroWinkler, rankContacts };
+export { normalizeName, jaroWinkler, rankContacts };
