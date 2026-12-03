@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import parser from "./hindiNumbers.js";
-
-const { parseAmount } = parser;
+import { parseAmount } from "./hindiNumbers.js";
 
 describe("parseAmount", () => {
   it.each([

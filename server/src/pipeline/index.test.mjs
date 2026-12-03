@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import pipeline from "./index.js";
-
-const { analyze } = pipeline;
+import { analyze } from "./index.js";
 
 describe("analyze", () => {
   afterEach(() => {

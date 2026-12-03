@@ -1,6 +1,6 @@
-const { parseAmount } = require("./hindiNumbers");
-const { parseCommand } = require("./llm");
-const { transcribeAudio } = require("./stt");
+import { parseAmount } from "./hindiNumbers.js";
+import { parseCommand } from "./llm.js";
+import { transcribeAudio } from "./stt.js";
 
 function jobError(message, code) {
   const error = new Error(message);
@@ -8,7 +8,7 @@ function jobError(message, code) {
   return error;
 }
 
-async function analyze(job, knownContactNames = []) {
+export async function analyze(job, knownContactNames = []) {
   if (!job || typeof job !== "object") {
     throw jobError("A job object is required", "INVALID_JOB");
   }
@@ -47,5 +47,3 @@ async function analyze(job, knownContactNames = []) {
     }
   };
 }
-
-module.exports = { analyze };
