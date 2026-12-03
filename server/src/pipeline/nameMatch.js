@@ -1,8 +1,8 @@
-function normalizeName(value = "") {
+export function normalizeName(value = "") {
   return String(value).normalize("NFKC").toLocaleLowerCase("en-IN").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
 
-function jaroWinkler(left, right) {
+export function jaroWinkler(left, right) {
   const a = normalizeName(left);
   const b = normalizeName(right);
   if (a === b) return 1;
@@ -32,12 +32,10 @@ function jaroWinkler(left, right) {
   return jaro + prefix * 0.1 * (1 - jaro);
 }
 
-function rankContacts(name, contacts) {
+export function rankContacts(name, contacts) {
   return contacts.map((contact) => {
     const candidates = [contact.name, ...(contact.aliases || [])];
     const score = Math.max(...candidates.map((candidate) => jaroWinkler(name, candidate)));
     return { contact, score };
   }).sort((a, b) => b.score - a.score);
 }
-
-module.exports = { normalizeName, jaroWinkler, rankContacts };

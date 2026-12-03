@@ -1,15 +1,12 @@
-import { createRequire } from "node:module";
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
-
-const require = createRequire(import.meta.url);
-const mongoose = require("mongoose");
-const { MongoMemoryServer } = require("mongodb-memory-server");
-const Contact = require("../src/models/Contact");
-const Entry = require("../src/models/Entry");
-const PendingAction = require("../src/models/PendingAction");
-const VoiceNote = require("../src/models/VoiceNote");
-const ledger = require("../src/services/ledger.service");
-const { processAnalysis, handlePendingReply } = require("../src/pipeline/apply");
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import Contact from "../src/models/Contact.js";
+import Entry from "../src/models/Entry.js";
+import PendingAction from "../src/models/PendingAction.js";
+import VoiceNote from "../src/models/VoiceNote.js";
+import * as ledger from "../src/services/ledger.service.js";
+import { processAnalysis, handlePendingReply } from "../src/pipeline/apply.js";
 
 let mongo;
 let ownerId;
