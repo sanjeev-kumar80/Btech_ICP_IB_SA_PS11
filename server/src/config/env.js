@@ -4,7 +4,10 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(5050),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   DASHBOARD_URL: z.string().url().default("http://localhost:5174"),
+  CLIENT_URL: z.string().url().default("http://localhost:5175"),
+  CORS_ORIGINS: z.string().default(""),
   MONGO_URI: z.string().min(1).default("mongodb://127.0.0.1:27017/munim-ai"),
   OLLAMA_URL: z.string().url().default("http://127.0.0.1:11434"),
   OLLAMA_MODEL: z.string().trim().default("qwen2.5:7b"),

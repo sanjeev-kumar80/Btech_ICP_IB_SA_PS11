@@ -1,8 +1,8 @@
 # Munim AI
 
-Munim AI keeps a small-business khata from WhatsApp voice notes and text. The app is split into three independently run parts:
+Munim AI keeps a small-business khata from WhatsApp voice notes and text. The project runs as four independently started parts:
 
-- `client/`: public landing page (Vite, port 5173).
+- `client/`: public landing, contact and feedback pages (Vite, port 5175).
 - `dashboard/`: owner dashboard (Vite, port 5174).
 - `server/`: Express API, MongoDB ledger, WhatsApp client, and local AI orchestration (port 5050).
 - `stt-service/`: local FastAPI + faster-whisper speech recognition service (port 8000).
@@ -48,11 +48,13 @@ Requirements: Node.js 20.19+ (or 22.12+), Python 3.10+, MongoDB, Ollama, and FFm
    npm run dev
    ```
 
-   Open `http://localhost:5174`, create the first owner at `/setup`, then use **Connect WhatsApp** and scan the displayed QR code. Add permitted phone numbers to the allow-list. The landing page is available separately with `cd client; npm install; npm run dev` at `http://localhost:5173`.
+   Open `http://localhost:5174`, create the first owner at `/setup`, then use **Connect WhatsApp** and scan the displayed QR code. Add permitted phone numbers to the allow-list. The landing page is available separately with `cd client; npm install; npm run dev` at `http://localhost:5175`.
 
 ## Configuration
 
-The example env files are `server/.env.example`, `dashboard/.env.example`, and `client/.env.example`. The server API defaults to port 5050 and the dashboard proxies `/api` to it. If your server uses a different port (for example, 5000), set `VITE_API_PROXY_TARGET=http://localhost:5000` in `dashboard/.env.local`, then restart the dashboard. The dashboard uses real API data by default; `VITE_USE_MOCK_DATA=true` is only for a disconnected UI preview.
+The example env files are `server/.env.example`, `dashboard/.env.example`, and `client/.env.example`. The dashboard binds strictly to port 5174 and the public client to port 5175; Vite reports a clear error if either port is occupied instead of silently moving to another port. Both development servers proxy `/api/v1` to port 5050. If your server uses a different port, set `VITE_API_PROXY_TARGET` in each app's `.env.local` and restart it. For separately hosted production frontends, set `VITE_API_BASE_URL` to the full API base path (for example `https://api.example.com/api/v1`) and allow both frontend origins in the server's `CORS_ORIGINS` setting. The dashboard uses real API data by default; `VITE_USE_MOCK_DATA=true` is only for a disconnected UI preview.
+
+For Cloudflare Pages or Netlify, each frontend's `public/_headers` applies immutable one-year caching to Vite's content-hashed `/assets/*` files, disables HTML caching so deployments update promptly, and sets baseline browser security headers. Authenticated and owner-specific API responses are marked `private, no-store` and must never be cached at a shared CDN. The public health response may be cached at the edge for 15 seconds. If the API is behind a trusted reverse proxy, configure `TRUST_PROXY_HOPS` to the exact number of proxy hops so feedback rate limits use the client address.
 
 WhatsApp session credentials are saved under the server's configured local session directory. Back up or remove that directory only when you intend to preserve or reset the linked session. `npm run seed` in `server/` inserts demo records and should only be used with a disposable development database.
 
