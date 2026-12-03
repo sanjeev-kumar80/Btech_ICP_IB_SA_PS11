@@ -21,6 +21,9 @@ export const authOwner = async (req, res, next) => {
     }
     const owner = await Owner.findById(payload.ownerId);
     if (!owner) throw Object.assign(new Error("Owner not found"), { statusCode: 401, code: "UNAUTHENTICATED" });
+    if ((payload.version ?? 0) !== (owner.authVersion || 0)) {
+      return res.status(401).json({ success: false, error: { code: "SESSION_REVOKED", message: "This session has expired; sign in again" } });
+    }
     req.owner = owner;
     req.ownerId = owner._id;
     next();

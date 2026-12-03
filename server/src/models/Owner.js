@@ -8,9 +8,12 @@ const whitelistSchema = new mongoose.Schema({
 
 const ownerSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
+  businessName: { type: String, trim: true, maxlength: 100, default: "" },
+  businessType: { type: String, trim: true, maxlength: 60, default: "" },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   instanceKey: { type: String, default: "primary", unique: true, select: false },
   passwordHash: { type: String, required: true },
+  authVersion: { type: Number, default: 0, min: 0 },
   waNumber: { type: String, default: "" },
   whitelist: { type: [whitelistSchema], default: [] },
   settings: {

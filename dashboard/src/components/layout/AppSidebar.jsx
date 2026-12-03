@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, ChartNoAxesCombined, LayoutDashboard, MessageCircle, Settings, Users, WalletCards, WandSparkles } from 'lucide-react'
+import { AudioLines, BookOpen, ChartNoAxesCombined, CircleUserRound, LayoutDashboard, MessageCircle, MessageSquareText, Settings, Users, WalletCards, WandSparkles } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const navigation = [
@@ -7,8 +7,10 @@ const navigation = [
   { label: 'WhatsApp connect', to: '/connect', icon: MessageCircle },
   { label: 'Pending actions', to: '/pending', icon: WalletCards },
   { label: 'Voice log', to: '/voice-log', icon: AudioLines },
+  { label: 'Feedback inbox', to: '/feedback', icon: MessageSquareText },
   { label: 'Reports', to: '/reports', icon: ChartNoAxesCombined },
   { label: 'Settings', to: '/settings', icon: Settings },
+  { label: 'Profile', to: '/profile', icon: CircleUserRound },
   { label: 'Setup wizard', to: '/setup-wizard', icon: WandSparkles },
 ]
 
