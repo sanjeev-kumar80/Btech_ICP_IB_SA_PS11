@@ -1,20 +1,17 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const entrySchema = new mongoose.Schema({
-  ownerId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "Owner", required: true, index: true },
   contactId: { type: mongoose.Schema.Types.ObjectId, ref: "Contact", required: true, index: true },
-  type: { type: String, enum: ["CREDIT", "PAYMENT_RECEIVED", "DEBIT", "PAYMENT_MADE", "REVERSAL"], required: true },
-  amountPaise: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
-  direction: { type: Number, enum: [-1, 1], required: true },
-  note: { type: String, default: "", trim: true, maxlength: 500 },
-  source: { type: String, enum: ["VOICE", "TEXT", "MANUAL"], default: "MANUAL" },
-  by: { type: String, default: "owner" },
-  voiceNoteId: { type: String, default: null },
-  reversesEntryId: { type: mongoose.Schema.Types.ObjectId, ref: "Entry", default: undefined },
+  type: { type: String, enum: ["ADD_CREDIT", "PAYMENT_RECEIVED", "ADD_DEBIT", "PAYMENT_MADE", "REVERSAL"], required: true },
+  amountPaise: { type: Number, required: true, min: 1 },
+  direction: { type: Number, enum: [1, -1], required: true },
+  note: { type: String, default: "" },
   date: { type: Date, default: Date.now },
+  source: { type: String, enum: ["whatsapp", "text", "voice", "manual"], default: "manual" },
+  voiceNoteId: { type: mongoose.Schema.Types.ObjectId, ref: "VoiceNote", default: null },
+  by: { type: String, default: "owner" },
+  reversesEntryId: { type: mongoose.Schema.Types.ObjectId, ref: "Entry", default: null }
 }, { timestamps: true });
 
-entrySchema.index({ reversesEntryId: 1 }, { unique: true, partialFilterExpression: { reversesEntryId: { $type: "objectId" } } });
-entrySchema.index({ ownerId: 1, contactId: 1, date: -1 });
-
-module.exports = mongoose.models.Entry || mongoose.model("Entry", entrySchema);
+export default mongoose.model("Entry", entrySchema);

@@ -1,0 +1,75 @@
+{
+  "info": {
+    "name": "Munim AI M1 Contract",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5050/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "contactId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Setup owner",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/setup",
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Munim Owner\",\n  \"email\": \"owner@munim.local\",\n  \"password\": \"Munim@123\",\n  \"waNumber\": \"919999999999\"\n}" }
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"owner@munim.local\",\n  \"password\": \"Munim@123\"\n}" }
+      }
+    },
+    {
+      "name": "List contacts",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/contacts?page=1&limit=20&search="
+      }
+    },
+    {
+      "name": "Create contact",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/contacts",
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Raman\",\n  \"aliases\": [\"Ramu\"],\n  \"phone\": \"919876543210\"\n}" }
+      }
+    },
+    {
+      "name": "Add entry",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/contacts/{{contactId}}/entries",
+        "body": { "mode": "raw", "raw": "{\n  \"type\": \"ADD_CREDIT\",\n  \"amountPaise\": 10000,\n  \"note\": \"Manual credit\"\n}" }
+      }
+    },
+    {
+      "name": "Undo entry",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/entries/:entryId/undo"
+      }
+    },
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    }
+  ]
+}

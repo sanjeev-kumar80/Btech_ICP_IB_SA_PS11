@@ -32,3 +32,4 @@ voiceNoteSchema.index({ ownerId: 1, waMessageId: 1 }, { unique: true });
 voiceNoteSchema.index({ ownerId: 1, createdAt: -1 });
 
 module.exports = mongoose.models.VoiceNote || mongoose.model("VoiceNote", voiceNoteSchema);
+
