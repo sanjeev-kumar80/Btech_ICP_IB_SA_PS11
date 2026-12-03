@@ -34,8 +34,8 @@ export function jaroWinkler(left, right) {
 
 export function rankContacts(name, contacts) {
   return contacts.map((contact) => {
-    const candidates = [contact.name, ...(contact.aliases || [])];
-    const score = Math.max(...candidates.map((candidate) => jaroWinkler(name, candidate)));
-    return { contact, score };
-  }).sort((a, b) => b.score - a.score);
+    const primaryScore = jaroWinkler(name, contact.name);
+    const aliasScore = Math.max(0, ...(contact.aliases || []).map((candidate) => jaroWinkler(name, candidate)));
+    return { contact, score: Math.max(primaryScore, aliasScore), primaryScore };
+  }).sort((a, b) => b.score - a.score || b.primaryScore - a.primaryScore || a.contact.name.localeCompare(b.contact.name, 'en-IN'));
 }

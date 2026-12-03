@@ -80,7 +80,7 @@ export async function sendReminder(ownerId, contactId) {
 export async function listReminders(ownerId, { page = 1, limit = 20 } = {}) {
   const filter = { ownerId };
   const [items, total] = await Promise.all([
-    Reminder.find(filter).populate("contactId", "name").sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Reminder.find(filter).populate("contactId", "name").sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Reminder.countDocuments(filter),
   ]);
   return { items, page, limit, total, totalPages: Math.ceil(total / limit) };

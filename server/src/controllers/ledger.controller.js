@@ -85,7 +85,7 @@ async function listVoiceNotes(req, res) {
   const filter = { ownerId };
   if (status) filter.status = status;
   const [items, total] = await Promise.all([
-    VoiceNote.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    VoiceNote.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
     VoiceNote.countDocuments(filter),
   ]);
   return res.json({ success: true, data: { items, page, limit, total, totalPages: Math.ceil(total / limit) } });
@@ -93,8 +93,14 @@ async function listVoiceNotes(req, res) {
 
 async function listPending(req, res) {
   const ownerId = ownerIdOf(req);
-  const items = await PendingAction.find({ ownerId, status: "PENDING", expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).lean();
-  return res.json({ success: true, data: { items } });
+  const paging = parseListQuery(req, res);
+  if (!paging) return undefined;
+  const filter = { ownerId, status: "PENDING", expiresAt: { $gt: new Date() } };
+  const [items, total] = await Promise.all([
+    PendingAction.find(filter).sort({ createdAt: -1, _id: -1 }).skip(paging.skip).limit(paging.limit).lean(),
+    PendingAction.countDocuments(filter),
+  ]);
+  return res.json({ success: true, data: { items, page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) } });
 }
 
 async function confirmPending(req, res) {

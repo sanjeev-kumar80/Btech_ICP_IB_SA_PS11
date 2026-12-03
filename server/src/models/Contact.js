@@ -15,5 +15,6 @@ const contactSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 contactSchema.index({ ownerId: 1, normalizedName: 1 });
+contactSchema.index({ ownerId: 1, isActive: 1, name: 1, _id: 1 });
 
 export default mongoose.model("Contact", contactSchema);

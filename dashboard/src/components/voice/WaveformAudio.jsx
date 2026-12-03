@@ -21,7 +21,6 @@ export default function WaveformAudio({ src, noteId }) {
   useEffect(() => {
     let cancelled = false
     let context
-    setWaveform([]); setError('')
     async function decode() {
       try {
         const response = await fetch(src)

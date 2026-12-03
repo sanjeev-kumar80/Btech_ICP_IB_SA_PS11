@@ -16,7 +16,6 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false)
 
   async function load() {
-    setState('loading')
     try {
       const profile = await fetchSettings()
       const checks = await fetchHealth(profile.ollamaModel)
@@ -24,6 +23,8 @@ export default function SettingsPage() {
       setHealth(checks); setState('ready'); setError('')
     } catch (requestError) { setError(requestError.message); setState('error') }
   }
+  // load changes state only after the settings and health requests complete.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [])
 
   async function submit(event) {

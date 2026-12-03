@@ -23,14 +23,15 @@ export default function DashboardPage() {
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
-    setState('loading'); setError('')
     try {
       const [overview, settings, whatsapp] = await Promise.all([fetchDashboardSummary(), fetchSettings(), fetchWhatsAppStatus()])
       const health = await fetchHealth(settings.ollamaModel)
-      setSummary({ ...defaults, ...overview }); setServices({ ...health, whatsapp: whatsapp.state?.toLowerCase() || 'disconnected' }); setState('ready')
+      setSummary({ ...defaults, ...overview }); setServices({ ...health, whatsapp: whatsapp.state?.toLowerCase() || 'disconnected' }); setState('ready'); setError('')
     } catch (requestError) { setError(requestError.message || 'Dashboard could not load.'); setState('error') }
   }, [])
 
+  // load changes state only after its dashboard requests complete.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
 
   const entryColumns = [

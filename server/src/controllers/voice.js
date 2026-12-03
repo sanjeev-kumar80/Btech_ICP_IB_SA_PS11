@@ -17,7 +17,7 @@ export async function listVoiceNotes(req, res) {
   const { page, limit, status } = querySchema.parse(req.query);
   const filter = { ownerId: req.ownerId, ...(status ? { status } : {}) };
   const [items, total] = await Promise.all([
-    VoiceNote.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    VoiceNote.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     VoiceNote.countDocuments(filter),
   ]);
   return res.json({ success: true, data: { items, page, limit, total, totalPages: Math.ceil(total / limit) }, message: "Voice log fetched" });
