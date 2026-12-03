@@ -15,3 +15,4 @@ pendingActionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 pendingActionSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
 
 module.exports = mongoose.models.PendingAction || mongoose.model("PendingAction", pendingActionSchema);
+

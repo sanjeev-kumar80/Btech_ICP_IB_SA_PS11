@@ -1,0 +1,1 @@
+Follow CONTRACT.md exactly. Use Node 20 ESM JavaScript, Zod for request validation, Mongoose for MongoDB, integer paise for money, and owner-scoped queries. Never let the LLM write directly to the ledger. Never delete or update ledger entries; undo entries are append-only REVERSAL entries.
