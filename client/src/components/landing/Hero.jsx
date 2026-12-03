@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUpRight, Check, LockKeyhole, Mic2 } from 'lucide-react'
+import { dashboardUrl } from '../../lib/links.js'
 
 const waveform = [8, 15, 11, 23, 16, 28, 12, 21, 31, 16, 25, 10, 19, 28, 14, 8, 20, 12]
 
@@ -30,7 +31,7 @@ function Hero() {
         <h1>Bolo aur khata update.<br /><span>Bas voice note bhejo.</span></h1>
         <p className="hero-subline">Your WhatsApp voice note becomes a ledger entry. Offline, private, always undoable.</p>
         <div className="hero-actions">
-          <a className="button button-primary" href="/">Open Dashboard <ArrowUpRight size={17} aria-hidden="true" /></a>
+          <a className="button button-primary" href={dashboardUrl}>Open Dashboard <ArrowUpRight size={17} aria-hidden="true" /></a>
           <a className="button button-outline" href="#how-it-works">See how it works <ArrowDown size={16} aria-hidden="true" /></a>
         </div>
         <div className="hero-assurance"><span><Check size={14} /></span> No cloud. No typing. Your khata stays yours.</div>

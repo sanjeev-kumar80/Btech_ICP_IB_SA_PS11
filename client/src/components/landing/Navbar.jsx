@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BookOpen, Menu, X } from 'lucide-react'
+import { dashboardUrl } from '../../lib/links.js'
 
 const navItems = [
   ['How it works', '#how-it-works'],
@@ -34,7 +35,7 @@ function Navbar() {
           {navItems.map(([label, href]) => (
             <a href={href} key={href} onClick={closeMenu}>{label}</a>
           ))}
-          <a className="button button-primary nav-cta" href="/">Open Dashboard</a>
+          <a className="button button-primary nav-cta" href={dashboardUrl}>Open Dashboard</a>
         </div>
       </nav>
     </header>
