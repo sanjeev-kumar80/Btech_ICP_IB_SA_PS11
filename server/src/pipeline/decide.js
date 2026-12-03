@@ -36,4 +36,4 @@ function decide({ sttConf = 1, llm = {}, parserAmountPaise = null, match = {}, s
   return { sttConf: stt, llmConf, checks, final, needsConfirm: reasons.length > 0, reasons, ambiguous, llmAmountPaise, amountPaise };
 }
 
-module.exports = { decide, amountPaiseFromLlm };
+export { decide, amountPaiseFromLlm };

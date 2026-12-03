@@ -4,8 +4,7 @@ import Contact from "./models/Contact.js";
 import Owner from "./models/Owner.js";
 import VoiceNote from "./models/VoiceNote.js";
 import { analyze } from "./pipeline/analyze.stub.js";
-import { decide } from "./pipeline/decide.stub.js";
-import { processAnalysis } from "./pipeline/apply.stub.js";
+import { processAnalysis } from "./pipeline/apply.js";
 
 const intents = [
   "ADD_CREDIT",
@@ -157,37 +156,16 @@ export const processJob = async (job, ownerId = job?.ownerId) => {
       ? await analyze(normalizedJob, contacts.flatMap(({ name, aliases }) => [name, ...aliases]))
       : buildTextAnalysis(normalizedJob, contacts));
 
-    await VoiceNote.updateOne({ _id: voiceNote._id }, {
-      $set: {
-        transcript: analysis.transcript,
-        sttConfidence: analysis.sttConf,
-        llmJson: analysis.llm,
-        parserAmountPaise: analysis.parserAmountPaise,
-        confidence: analysis.llm.confidence,
-        status: "PARSED",
-        latencyMs: analysis.latencyMs,
-        error: ""
-      }
-    });
-
-    const normalizedName = analysis.llm.name ? normalizeText(analysis.llm.name) : null;
-    const matchedContact = normalizedName
-      ? contacts.find(({ name, aliases }) =>
-        [name, ...aliases].some((candidate) => normalizeText(candidate) === normalizedName))
-      : null;
-    const decision = await decide({
-      sttConf: analysis.sttConf,
-      llm: analysis.llm,
-      parserAmountPaise: analysis.parserAmountPaise,
-      match: { contact: matchedContact || null, score: matchedContact ? 1 : 0, ambiguous: false },
-      settings: owner.settings
-    });
-    const result = resultSchema.parse(await processAnalysis(
+    const applied = await processAnalysis(
       normalizedJob.ownerId,
       { ...normalizedJob, voiceNoteId: voiceNote._id },
-      analysis,
-      decision
-    ));
+      { ...analysis, settings: owner.settings }
+    );
+    const result = resultSchema.parse({
+      status: applied.status,
+      replyText: applied.reply || "Samajh nahi aaya, dobara bolein",
+      action: applied.action || applied.voiceNote?.action || null
+    });
 
     await VoiceNote.updateOne({ _id: voiceNote._id }, {
       $set: {
