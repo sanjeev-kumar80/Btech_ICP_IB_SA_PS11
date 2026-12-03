@@ -131,11 +131,30 @@ export async function createEntry(contactId, entry) {
 export async function undoEntry(entryId) {
   if (USE_MOCK_DATA) {
     await wait()
-    Object.values(mockEntries).forEach((entries) => {
+    for (const [contactId, entries] of Object.entries(mockEntries)) {
       const index = entries.findIndex((entry) => entry._id === entryId)
-      if (index >= 0) entries[index] = { ...entries[index], type: 'REVERSAL', reversed: true }
-    })
-    return { _id: `reversal-${Date.now()}` }
+      if (index < 0) continue
+      const original = entries[index]
+      if (original.reversed || original.type === 'REVERSAL') {
+        throw new Error('Entry has already been reversed')
+      }
+      entries[index] = { ...original, reversed: true }
+      const reversal = {
+        _id: `reversal-${Date.now()}`,
+        type: 'REVERSAL',
+        amountPaise: original.amountPaise,
+        direction: -original.direction,
+        note: original.note ? `Reversal: ${original.note}` : 'Reversal',
+        source: 'manual',
+        reversesEntryId: original._id,
+        date: new Date().toISOString(),
+      }
+      entries.unshift(reversal)
+      const contact = mockContacts.find((item) => item._id === contactId)
+      if (contact) contact.balancePaise = (contact.balancePaise || 0) + reversal.direction * reversal.amountPaise
+      return reversal
+    }
+    throw new Error('Entry not found')
   }
   const { data } = await api.post(`/entries/${entryId}/undo`)
   return data
