@@ -50,13 +50,13 @@ describe("analyze", () => {
     });
   });
 
-  it("reports STT_UNAVAILABLE when the STT service is not configured", async () => {
+  it("rejects a missing audio file before making an STT request", async () => {
     await expect(analyze({
       waMessageId: "message-2",
       from: "contact-2",
       kind: "VOICE",
       audioPath: "voice.ogg",
       receivedAt: "2026-12-03T00:00:00Z"
-    })).rejects.toMatchObject({ code: "STT_UNAVAILABLE" });
+    })).rejects.toMatchObject({ code: "AUDIO_INVALID" });
   });
 });

@@ -9,7 +9,7 @@ const steps = [
 
 function HowItWorks() {
   return (
-    <section className="section-block how-section" id="how-it-works">
+    <section className="section-block how-section">
       <div className="section-heading">
         <p className="eyebrow">Seedha sa hisaab</p>
         <h2>Four steps. No typing.</h2>

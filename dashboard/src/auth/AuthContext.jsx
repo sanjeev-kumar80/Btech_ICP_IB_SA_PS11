@@ -59,6 +59,29 @@ export function AuthProvider({ children }) {
     setOwner(data.owner)
   }
 
+  async function updateProfile(changes) {
+    if (USE_MOCK_DATA) {
+      const updated = { ...owner, ...changes }
+      Object.assign(mockOwner, changes)
+      localStorage.setItem(OWNER_KEY, JSON.stringify(updated))
+      setOwner(updated)
+      return updated
+    }
+    const { data } = await api.patch('/auth/me', changes)
+    localStorage.setItem(OWNER_KEY, JSON.stringify(data))
+    setOwner(data)
+    return data
+  }
+
+  async function changePassword(passwords) {
+    if (USE_MOCK_DATA) return
+    const { data } = await api.patch('/auth/me/password', passwords)
+    localStorage.setItem(TOKEN_KEY, data.accessToken)
+    localStorage.setItem(OWNER_KEY, JSON.stringify(data.owner))
+    setToken(data.accessToken)
+    setOwner(data.owner)
+  }
+
   function logout() {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(OWNER_KEY)
@@ -66,5 +89,5 @@ export function AuthProvider({ children }) {
     setOwner(null)
   }
 
-  return <AuthContext.Provider value={{ token, owner, login, setup, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ token, owner, login, setup, updateProfile, changePassword, logout }}>{children}</AuthContext.Provider>
 }

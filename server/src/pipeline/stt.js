@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { convertToWav } from "./convert.js";
+import { env } from "../config/env.js";
 
 function sttError(message, code, cause) {
   const error = new Error(message, cause ? { cause } : undefined);
@@ -7,17 +8,16 @@ function sttError(message, code, cause) {
   return error;
 }
 
-export async function transcribeAudio(audioPath) {
-  const endpoint = process.env.STT_URL;
-  if (!endpoint) {
-    throw sttError("STT_URL is not configured; speech transcription is unavailable", "STT_UNAVAILABLE");
-  }
+export async function transcribeAudio(audioPath, settings = {}) {
+  const endpoint = env.STT_URL;
 
   const converted = await convertToWav(audioPath);
   try {
     const audio = await fs.readFile(converted.wavPath);
     const form = new FormData();
     form.append("file", new Blob([audio], { type: "audio/wav" }), "audio.wav");
+    if (settings.whisperModel) form.append("model", settings.whisperModel);
+    if (settings.whisperLanguage && settings.whisperLanguage !== "auto") form.append("language", settings.whisperLanguage);
 
     let response;
     try {

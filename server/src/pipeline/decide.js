@@ -30,6 +30,7 @@ export function decide({ sttConf = 1, llm = {}, parserAmountPaise = null, match 
   if (final < Number(settings.confThreshold ?? 0.75)) reasons.push("LOW_CONFIDENCE");
   if (amountPaise != null && amountPaise >= bigAmountPaise) reasons.push("BIG_AMOUNT");
   if (intent === "UNDO_LAST" || intent === "SEND_REMINDER") reasons.push("SENSITIVE_INTENT");
+  if (intent === "ADD_CONTACT" || intent === "UPDATE_CONTACT") reasons.push("CONTACT_CHANGE");
   if (ambiguous) reasons.push("AMBIGUOUS_NAME");
   if (intent === "UNKNOWN") reasons.push("UNKNOWN_INTENT");
   if (parserAmountPaise != null && llmAmountPaise != null && parserAmountPaise !== llmAmountPaise) reasons.push("AMOUNT_MISMATCH");

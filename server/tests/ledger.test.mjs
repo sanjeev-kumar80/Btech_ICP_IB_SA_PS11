@@ -6,7 +6,7 @@ import Entry from "../src/models/Entry.js";
 import PendingAction from "../src/models/PendingAction.js";
 import VoiceNote from "../src/models/VoiceNote.js";
 import * as ledger from "../src/services/ledger.service.js";
-import { processAnalysis, handlePendingReply } from "../src/pipeline/apply.js";
+import { processAnalysis, confirmPendingAction, handlePendingReply } from "../src/pipeline/apply.js";
 
 let mongo;
 let ownerId;
@@ -85,5 +85,39 @@ describe("analysis decisions", () => {
     expect(result.status).toBe("AWAITING_CONFIRMATION");
     expect(result.pendingAction.options.map((option) => option.name)).toEqual(["Raman", "Naman"]);
     expect(result.pendingAction.prompt).toContain("1) Raman  2) Naman");
+  });
+
+  it("requires owner confirmation before creating a contact from a WhatsApp command", async () => {
+    const result = await processAnalysis(ownerId, { waMessageId: "new-contact-1", kind: "TEXT" }, {
+      transcript: "Kavita naam se contact jodo", llm: { intent: "ADD_CONTACT", name: "Kavita", amountRupees: null, phone: "9876543210", confidence: 0.99 },
+      parserAmountPaise: null, sttConf: 1,
+    });
+    expect(result.status).toBe("AWAITING_CONFIRMATION");
+    expect(await Contact.countDocuments({ ownerId })).toBe(0);
+    const confirmed = await confirmPendingAction(ownerId, result.pendingAction._id);
+    expect(confirmed.status).toBe("APPLIED");
+    expect(confirmed.contact).toMatchObject({ name: "Kavita", phone: "9876543210" });
+  });
+
+  it("updates an existing contact phone only after confirmation", async () => {
+    const contact = await makeContact("Kavita");
+    const result = await processAnalysis(ownerId, { waMessageId: "update-phone-1", kind: "TEXT" }, {
+      transcript: "Kavita ka phone 9123456780 kar do", llm: { intent: "UPDATE_CONTACT", name: "Kavita", amountRupees: null, phone: "9123456780", confidence: 0.99 },
+      parserAmountPaise: null, sttConf: 1,
+    });
+    expect(result.status).toBe("AWAITING_CONFIRMATION");
+    expect((await Contact.findById(contact._id)).phone).toBe("");
+    await confirmPendingAction(ownerId, result.pendingAction._id);
+    expect((await Contact.findById(contact._id)).phone).toBe("9123456780");
+  });
+
+  it("asks the owner to select a customer before sending a payment reminder", async () => {
+    const result = await processAnalysis(ownerId, { waMessageId: "reminder-target-1", kind: "TEXT" }, {
+      transcript: "payment reminder bhejo", llm: { intent: "SEND_REMINDER", name: null, amountRupees: null, phone: null, confidence: 0.99 },
+      parserAmountPaise: null, sttConf: 1,
+    });
+    expect(result.status).toBe("AWAITING_CONFIRMATION");
+    expect(result.pendingAction.proposal.missing).toBe("contact");
+    expect(result.pendingAction.prompt).toContain("customer");
   });
 });
