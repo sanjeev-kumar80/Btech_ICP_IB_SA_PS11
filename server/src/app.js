@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.js";
 import contactRoutes from "./routes/contacts.js";
 import ledgerRoutes from "./routes/ledger.routes.js";
 import { env } from "./config/env.js";
+import { getStatus } from "./bot/wa.client.js";
 
 const app = express();
 
@@ -20,6 +21,18 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 app.get(["/", "/health", "/api/v1/health"], (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: { status: "ok" },
+    message: "Munim AI API is running"
+  });
+});
+
+app.get("/api/v1/wa/status", (req, res) => {
+  res.status(200).json(getStatus());
+});
+
+app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
     data: { status: "ok" },

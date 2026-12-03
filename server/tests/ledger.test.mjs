@@ -1,5 +1,4 @@
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
-
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import Contact from "../src/models/Contact.js";

@@ -130,12 +130,6 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
     };
     if (options.proposal) proposal = { ...proposal, ...options.proposal };
 
-    if (proposal.contactId && candidateMatches.length > 1 && match.ambiguous && !options.confirmed) {
-      const pending = await createPending(ownerId, job, proposal, candidateMatches.slice(0, 2), `Kaun? ${candidateMatches.slice(0, 2).map(({ contact }, index) => `${index + 1}) ${contact.name}`).join("  ")}`);
-      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CONFIRM_CONTACT", pendingActionId: pending._id } });
-      return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
-    }
-
     if (["ADD_CREDIT", "PAYMENT_MADE", "PAYMENT_RECEIVED", "ADD_DEBIT"].includes(intent) && amountPaise == null) {
       const pending = await createPending(ownerId, job, { ...proposal, missing: "amount" }, [], "Kitne rupaye? Amount batayein.");
       voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_AMOUNT", pendingActionId: pending._id } });
@@ -164,7 +158,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
       }
     }
 
-    if (decision.needsConfirm && !options.confirmed) {
+    if ((decision.needsConfirm || match.ambiguous) && !options.confirmed) {
       const optionsForPending = match.ambiguous ? candidateMatches.slice(0, 2) : [];
       if (match.ambiguous && optionsForPending.length) {
         proposal.contactId = null;

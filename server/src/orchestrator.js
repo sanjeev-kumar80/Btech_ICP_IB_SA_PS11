@@ -2,9 +2,10 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import Contact from "./models/Contact.js";
 import Owner from "./models/Owner.js";
+import PendingAction from "./models/PendingAction.js";
 import VoiceNote from "./models/VoiceNote.js";
-import { analyze } from "./pipeline/analyze.stub.js";
-import { processAnalysis } from "./pipeline/apply.js";
+import { analyze } from "./pipeline/index.js";
+import { handlePendingReply, processAnalysis } from "./pipeline/apply.js";
 
 const intents = [
   "ADD_CREDIT",
@@ -149,6 +150,28 @@ export const processJob = async (job, ownerId = job?.ownerId) => {
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
+    if (normalizedJob.kind === "TEXT" && /^(haan|ha|yes|1|2|nahi|nahin|no)$/i.test(normalizedJob.text.trim())) {
+      const pendingAction = await PendingAction.exists({
+        ownerId: normalizedJob.ownerId,
+        status: "PENDING",
+        expiresAt: { $gt: new Date() }
+      });
+      if (pendingAction) {
+        const reply = await handlePendingReply(normalizedJob.ownerId, normalizedJob.text, {
+          job: normalizedJob,
+          by: normalizedJob.from
+        });
+        const confirmation = resultSchema.parse({
+          status: reply.status === "AWAITING_CONFIRMATION" ? "AWAITING_CONFIRMATION" : "APPLIED",
+          replyText: reply.replyText || reply.reply || "Theek hai.",
+          action: reply.action || null
+        });
+        await VoiceNote.updateOne({ _id: voiceNote._id }, {
+          $set: { status: confirmation.status, action: confirmation.action ?? null }
+        });
+        return confirmation;
+      }
+    }
     const contacts = await Contact.find({ ownerId: normalizedJob.ownerId })
       .select("name aliases")
       .lean();

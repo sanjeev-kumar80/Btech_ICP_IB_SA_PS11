@@ -1,15 +1,16 @@
 import mongoose from "mongoose";
 import Contact from "../models/Contact.js";
 import Entry from "../models/Entry.js";
+import VoiceNote from "../models/VoiceNote.js";
 
-const DIRECTIONS = Object.freeze({
+export const DIRECTIONS = Object.freeze({
   CREDIT: 1, ADD_CREDIT: 1,
   PAYMENT_MADE: 1,
   PAYMENT_RECEIVED: -1,
   DEBIT: -1, ADD_DEBIT: -1,
 });
 
-class LedgerError extends Error {
+export class LedgerError extends Error {
   constructor(message, statusCode = 400, code = "LEDGER_ERROR") {
     super(message);
     this.name = "LedgerError";
@@ -67,19 +68,30 @@ async function ensureContact(contactId, ownerId, session) {
   return contact;
 }
 
+async function resolveVoiceNoteId(ownerId, voiceNoteId) {
+  if (!voiceNoteId) return null;
+  if (mongoose.isValidObjectId(voiceNoteId)) return voiceNoteId;
+
+  const voiceNote = await VoiceNote.findOne({ ownerId, waMessageId: String(voiceNoteId) }).select("_id");
+  if (!voiceNote) throw new LedgerError("Voice note not found", 404, "VOICE_NOTE_NOT_FOUND");
+  return voiceNote._id;
+}
+
 async function addEntry(input) {
-  const { ownerId, contactId, type, amountPaise, note = "", source = "MANUAL", by = "owner", voiceNoteId = null } = input;
+  const { ownerId, contactId, type, amountPaise, note = "", source = "manual", by = "owner", voiceNoteId = null } = input;
   if (!ownerId || !contactId) throw new LedgerError("ownerId and contactId are required");
   assertAmount(amountPaise);
   const direction = DIRECTIONS[type];
   if (!direction) throw new LedgerError(`Unsupported entry type: ${type}`);
   if (!mongoose.isValidObjectId(ownerId) || !mongoose.isValidObjectId(contactId)) throw new LedgerError("Invalid ownerId or contactId");
+  const resolvedVoiceNoteId = await resolveVoiceNoteId(ownerId, voiceNoteId);
+  const normalizedSource = String(source).toLowerCase();
 
   const create = async (session) => {
     await ensureContact(contactId, ownerId, session);
     const [entry] = await Entry.create([{
       ownerId, contactId, type: type === "ADD_CREDIT" ? "CREDIT" : type === "ADD_DEBIT" ? "DEBIT" : type,
-      amountPaise, direction, note, source, by: String(by), voiceNoteId,
+      amountPaise, direction, note, source: normalizedSource, by: String(by), voiceNoteId: resolvedVoiceNoteId,
     }], session ? { session } : {});
     if (session) {
       await Contact.updateOne({ _id: contactId, ownerId }, { $inc: { balancePaise: direction * amountPaise }, $set: { lastEntryAt: entry.date } }, { session });
@@ -107,6 +119,7 @@ async function getBalance(contactId, ownerId) {
 
 async function undoEntry(entryId, ownerId, metadata = {}) {
   if (!mongoose.isValidObjectId(entryId) || !mongoose.isValidObjectId(ownerId)) throw new LedgerError("Invalid entryId or ownerId");
+  const voiceNoteId = await resolveVoiceNoteId(ownerId, metadata.voiceNoteId);
   const doUndo = async (session) => {
     const query = Entry.findOne({ _id: entryId, ownerId });
     const original = session ? await query.session(session) : await query;
@@ -120,8 +133,8 @@ async function undoEntry(entryId, ownerId, metadata = {}) {
     const [reversal] = await Entry.create([{
       ownerId, contactId: original.contactId, type: "REVERSAL", amountPaise: original.amountPaise,
       direction: -original.direction, note: metadata.note || `Reversal of ${original._id}`,
-      source: metadata.source || original.source, by: String(metadata.by || "owner"),
-      voiceNoteId: metadata.voiceNoteId || original.voiceNoteId, reversesEntryId: original._id,
+      source: String(metadata.source || original.source).toLowerCase(), by: String(metadata.by || "owner"),
+      voiceNoteId: voiceNoteId || original.voiceNoteId, reversesEntryId: original._id,
     }], session ? { session } : {});
     if (session) await Contact.updateOne({ _id: original.contactId, ownerId }, { $inc: { balancePaise: -original.direction * original.amountPaise }, $set: { lastEntryAt: reversal.date } }, { session });
     return { entry: reversal, original };
@@ -155,4 +168,4 @@ async function getTotals(ownerId) {
   return { lenaPaise: totals?.lenaPaise || 0, denaPaise: totals?.denaPaise || 0, netPaise: totals?.netPaise || 0 };
 }
 
-export { DIRECTIONS, LedgerError, addEntry, getBalance, undoEntry, getTotals, rebuildBalance, isTransactionUnsupported };
+export { addEntry, getBalance, undoEntry, getTotals, rebuildBalance, isTransactionUnsupported };
