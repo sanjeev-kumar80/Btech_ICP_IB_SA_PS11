@@ -23,14 +23,21 @@ export async function listVoiceNotes(req, res) {
   return res.json({ success: true, data: { items, page, limit, total, totalPages: Math.ceil(total / limit) }, message: "Voice log fetched" });
 }
 
+function requireValidNoteId(req, res) {
+  if (mongoose.isValidObjectId(req.params.id)) return true;
+  res.status(400).json({ success: false, error: { code: "INVALID_ID", message: "Invalid voice note id" } });
+  return false;
+}
+
 export async function getVoiceNote(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, error: { code: "INVALID_ID", message: "Invalid voice note id" } });
+  if (!requireValidNoteId(req, res)) return undefined;
   const note = await VoiceNote.findOne({ _id: req.params.id, ownerId: req.ownerId }).lean();
   if (!note) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Voice note not found" } });
   return res.json({ success: true, data: note, message: "Voice note fetched" });
 }
 
-export async function streamAudio(req, res) {
+export async function streamAudio(req, res, next) {
+  if (!requireValidNoteId(req, res)) return undefined;
   const note = await VoiceNote.findOne({ _id: req.params.id, ownerId: req.ownerId }).select("audioPath").lean();
   if (!note?.audioPath) return res.status(404).json({ success: false, error: { code: "AUDIO_NOT_FOUND", message: "Audio is not available" } });
   const resolved = path.resolve(note.audioPath);
@@ -39,10 +46,13 @@ export async function streamAudio(req, res) {
     return res.status(404).json({ success: false, error: { code: "AUDIO_NOT_FOUND", message: "Audio file is not available" } });
   }
   res.type(path.extname(resolved) === ".wav" ? "audio/wav" : "audio/ogg");
-  return fs.createReadStream(resolved).pipe(res);
+  const stream = fs.createReadStream(resolved);
+  stream.on("error", next);
+  return stream.pipe(res);
 }
 
 export async function rerunTranscript(req, res) {
+  if (!requireValidNoteId(req, res)) return undefined;
   const body = z.object({ transcript: z.string().trim().min(1).max(2000).optional() }).strict().parse(req.body || {});
   const note = await VoiceNote.findOne({ _id: req.params.id, ownerId: req.ownerId });
   if (!note) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Voice note not found" } });
