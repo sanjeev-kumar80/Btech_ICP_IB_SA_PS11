@@ -1,12 +1,18 @@
-import mongoose from "mongoose";
+const mongoose = require("mongoose");
 
 const pendingActionSchema = new mongoose.Schema({
-  ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "Owner", required: true, index: true },
-  voiceNoteId: { type: mongoose.Schema.Types.ObjectId, ref: "VoiceNote", default: null },
+  ownerId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  voiceNoteId: { type: String, default: null, index: true },
   proposal: { type: mongoose.Schema.Types.Mixed, required: true },
-  options: { type: [String], default: [] },
-  expiresAt: { type: Date, required: true, expires: 0 },
-  status: { type: String, enum: ["PENDING", "CONFIRMED", "CANCELLED", "EXPIRED"], default: "PENDING" }
+  options: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  prompt: { type: String, default: "", maxlength: 1000 },
+  status: { type: String, enum: ["PENDING", "PROCESSING", "CONFIRMED", "CANCELLED", "EXPIRED"], default: "PENDING", index: true },
+  result: { type: mongoose.Schema.Types.Mixed, default: null },
+  expiresAt: { type: Date, required: true },
 }, { timestamps: true });
 
-export default mongoose.model("PendingAction", pendingActionSchema);
+pendingActionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+pendingActionSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
+
+module.exports = mongoose.models.PendingAction || mongoose.model("PendingAction", pendingActionSchema);
+
