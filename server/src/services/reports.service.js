@@ -1,11 +1,17 @@
 import mongoose from "mongoose";
 import Entry from "../models/Entry.js";
+import Contact from "../models/Contact.js";
+import PendingAction from "../models/PendingAction.js";
+import VoiceNote from "../models/VoiceNote.js";
+import { getTotals } from "./ledger.service.js";
 
 export async function getAging(ownerId, now = new Date()) {
   const entries = await Entry.find({ ownerId }).sort({ date: 1, _id: 1 }).select("contactId amountPaise direction date").lean();
+  const contacts = await Contact.find({ ownerId }).select("_id mergedIntoId").lean();
+  const rootById = new Map(contacts.map((contact) => [String(contact._id), String(contact.mergedIntoId || contact._id)]));
   const lotsByContact = new Map();
   for (const entry of entries) {
-    const key = String(entry.contactId);
+    const key = rootById.get(String(entry.contactId)) || String(entry.contactId);
     const lots = lotsByContact.get(key) || [];
     let remaining = entry.amountPaise;
     if (entry.direction > 0) {
@@ -58,8 +64,30 @@ export async function getMonthly(ownerId, months = 6, now = new Date()) {
 }
 
 export async function getOwnerReport(ownerId) {
-  const [aging, monthly] = await Promise.all([getAging(ownerId), getMonthly(ownerId)]);
-  return { aging, monthly };
+  const [aging, monthly, totals, duesByCustomer] = await Promise.all([
+    getAging(ownerId),
+    getMonthly(ownerId),
+    getTotals(ownerId),
+    Contact.find({ ownerId, isActive: true, balancePaise: { $ne: 0 } }).sort({ balancePaise: -1 }).limit(20).select("name phone balancePaise").lean(),
+  ]);
+  return { aging, monthly, totals, duesByCustomer };
+}
+
+export async function getDashboardSummary(ownerId, now = new Date()) {
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [totals, contactCount, pendingCount, pendingItems, topDues, recentContacts, todayTransactions, recentEntries, recentVoiceNotes, monthly] = await Promise.all([
+    getTotals(ownerId),
+    Contact.countDocuments({ ownerId, isActive: true }),
+    PendingAction.countDocuments({ ownerId, status: "PENDING", expiresAt: { $gt: now } }),
+    PendingAction.find({ ownerId, status: "PENDING", expiresAt: { $gt: now } }).sort({ createdAt: -1 }).limit(6).lean(),
+    Contact.find({ ownerId, isActive: true, balancePaise: { $gt: 0 } }).sort({ balancePaise: -1 }).limit(5).select("name phone balancePaise").lean(),
+    Contact.find({ ownerId, isActive: true }).sort({ createdAt: -1 }).limit(5).select("name phone balancePaise createdAt").lean(),
+    Entry.countDocuments({ ownerId, date: { $gte: startOfDay } }),
+    Entry.find({ ownerId }).sort({ date: -1, _id: -1 }).limit(8).populate("contactId", "name").lean(),
+    VoiceNote.find({ ownerId }).sort({ createdAt: -1 }).limit(5).select("kind status transcript confidence latencyMs createdAt action").lean(),
+    getMonthly(ownerId, 6, now),
+  ]);
+  return { totals, contactCount, pendingCount, pendingItems, todayTransactions, topDues, recentContacts, recentEntries, recentVoiceNotes, monthly };
 }
 
 export async function exportOwnerCsv(ownerId) {
