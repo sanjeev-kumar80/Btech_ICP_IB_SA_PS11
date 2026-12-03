@@ -44,9 +44,6 @@ def _get_model(model_override: str | None = None):
     global _model, _active_model_name
 
     with _model_lock:
-        if _model is not None:
-            return _model
-
         model_name = model_override or os.getenv("WHISPER_MODEL")
         if not model_name:
             raise _unavailable("WHISPER_MODEL is not configured")
@@ -56,11 +53,12 @@ def _get_model(model_override: str | None = None):
 
         try:
             whisper_model = importlib.import_module("faster_whisper").WhisperModel
-            _model = whisper_model(
+            loaded_model = whisper_model(
                 model_name,
                 device=os.getenv("WHISPER_DEVICE", "cpu"),
                 compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "int8"),
             )
+            _model = loaded_model
             _active_model_name = model_name
         except Exception as error:
             logger.exception("Unable to initialize faster-whisper model")
@@ -90,7 +88,10 @@ def transcribe(
             temp_path = Path(temp_file.name)
 
         started = time.perf_counter()
-        segments, _ = model.transcribe(str(temp_path), language=language or None)
+        language_hint = language or os.getenv("WHISPER_LANGUAGE", "hi")
+        if language_hint == "auto":
+            language_hint = None
+        segments, _ = model.transcribe(str(temp_path), language=language_hint)
         segments = list(segments)
         elapsed_ms = (time.perf_counter() - started) * 1000
 
