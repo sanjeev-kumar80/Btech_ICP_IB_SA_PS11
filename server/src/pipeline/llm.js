@@ -1,6 +1,9 @@
-const fs = require("node:fs");
-const path = require("node:path");
-const { z } = require("zod");
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const INTENTS = [
   "ADD_CREDIT",
@@ -89,7 +92,7 @@ async function requestCompletion(messages, model, url) {
   }
 }
 
-async function parseCommand(transcript, knownContactNames = []) {
+export async function parseCommand(transcript, knownContactNames = []) {
   if (typeof transcript !== "string") {
     throw new TypeError("transcript must be a string");
   }
@@ -143,5 +146,3 @@ async function parseCommand(transcript, knownContactNames = []) {
 
   throw makeError("Ollama could not produce a valid command", "OLLAMA_INVALID_OUTPUT", lastValidationError);
 }
-
-module.exports = { parseCommand };
