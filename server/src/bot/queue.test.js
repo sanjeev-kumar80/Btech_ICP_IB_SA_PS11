@@ -36,18 +36,20 @@ describe("enqueueByOwner", () => {
         });
 
         const first = enqueueByOwner("owner-a", async () => {
-            order.push("owner-a");
+            order.push("owner-a-start");
             await firstGate;
+            order.push("owner-a-end");
         });
         const other = enqueueByOwner("owner-b", async () => {
             order.push("owner-b");
         });
 
-        await other;
-        expect(order).toContain("owner-b");
-        expect(order).not.toContain("owner-a");
-
-        releaseFirst();
+        try {
+            await other;
+            expect(order).toEqual(["owner-a-start", "owner-b"]);
+        } finally {
+            releaseFirst();
+        }
         await first;
     });
 
