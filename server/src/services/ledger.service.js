@@ -1,10 +1,7 @@
 import mongoose from "mongoose";
 import Contact from "../models/Contact.js";
 import Entry from "../models/Entry.js";
-<<<<<<< HEAD
 import VoiceNote from "../models/VoiceNote.js";
-=======
->>>>>>> origin/main
 
 export const DIRECTIONS = Object.freeze({
   CREDIT: 1, ADD_CREDIT: 1,
