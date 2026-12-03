@@ -17,7 +17,10 @@ const ownerSchema = new mongoose.Schema({
     confThreshold: { type: Number, min: 0, max: 1, default: 0.75 },
     bigAmountPaise: { type: Number, min: 0, default: 500000 },
     replyLanguage: { type: String, enum: ["hinglish", "hindi", "english"], default: "hinglish" },
-    replyStyle: { type: String, enum: ["concise", "friendly"], default: "concise" }
+    replyStyle: { type: String, enum: ["concise", "friendly"], default: "concise" },
+    ollamaModel: { type: String, trim: true, default: "" },
+    whisperModel: { type: String, trim: true, default: "" },
+    whisperLanguage: { type: String, enum: ["auto", "hi", "en"], default: "auto" }
   }
 }, { timestamps: true });
 

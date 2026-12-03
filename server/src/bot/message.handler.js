@@ -59,6 +59,7 @@ export async function createJob(msg, owner, dependencies = {}) {
     const chatId = msg.fromMe && msg.to ? msg.to : msg.from;
     const from = msg.author || chatId;
     const ownerId = dependencies.ownerId || await (dependencies.resolveOwnerId || findOwnerId)(msg);
+    const requiresApproval = dependencies.staffRequiresApproval === true;
 
     if (kind === "TEXT") {
         return {
@@ -67,6 +68,7 @@ export async function createJob(msg, owner, dependencies = {}) {
             waMessageId,
             chatId,
             from,
+            requiresApproval,
             text: msg.body
         };
     }
@@ -82,6 +84,7 @@ export async function createJob(msg, owner, dependencies = {}) {
         waMessageId,
         chatId,
         from,
+        requiresApproval,
         audioPath
     };
 }
@@ -96,14 +99,18 @@ export async function handleMessage(msg, owner, waClient, dependencies = {}) {
     try {
         let ownerId = dependencies.ownerId;
         let allowedNumbers = owner;
+        let staffRequiresApproval = false;
         if (dependencies.resolveOwner) {
             const ownerDocument = await (dependencies.findOwnerDocument || findOwnerDocument)(msg);
             if (!ownerDocument) return null;
             ownerId = ownerDocument._id;
             allowedNumbers = ownerDocument.whitelist.map((item) => item.number);
+            const senderNumber = normalizeNumber(msg.author || (msg.fromMe && msg.to ? msg.to : msg.from));
+            const staffEntry = ownerDocument.whitelist.find((item) => normalizeNumber(item.number) === senderNumber);
+            staffRequiresApproval = staffEntry?.role === "staff" && staffEntry.requiresApproval === true;
         }
         if (!shouldProcess(msg, allowedNumbers)) return null;
-        job = await buildJob(msg, allowedNumbers, { ...dependencies, ownerId });
+        job = await buildJob(msg, allowedNumbers, { ...dependencies, ownerId, staffRequiresApproval });
     } catch (error) {
         logError("WhatsApp message could not be converted to a Job:", error);
         return null;

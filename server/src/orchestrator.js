@@ -26,6 +26,7 @@ const jobSchema = z.object({
   kind: z.enum(["TEXT", "VOICE"]),
   text: z.string().optional(),
   audioPath: z.string().optional(),
+  requiresApproval: z.boolean().default(false),
   receivedAt: z.coerce.date().default(() => new Date())
 });
 

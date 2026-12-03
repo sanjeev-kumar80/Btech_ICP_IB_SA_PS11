@@ -3,16 +3,28 @@ import { mockContacts, mockEntries, mockPending, mockSettings, mockVoiceNotes, m
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 350))
 
-export async function fetchContacts(search = '') {
+export async function fetchContacts(search = '', { page = 1, limit = 100 } = {}) {
   if (USE_MOCK_DATA) {
     await wait()
     const term = search.trim().toLowerCase()
     const items = term
       ? mockContacts.filter((contact) => [contact.name, contact.phone, ...(contact.aliases || [])].join(' ').toLowerCase().includes(term))
       : mockContacts
-    return { items, page: 1, limit: 100, total: items.length, totalPages: 1 }
+    const start = (page - 1) * limit
+    return { items: items.slice(start, start + limit), page, limit, total: items.length, totalPages: Math.ceil(items.length / limit) }
   }
-  const { data } = await api.get('/contacts', { params: { page: 1, limit: 100, search: search || undefined } })
+  const { data } = await api.get('/contacts', { params: { page, limit, search: search || undefined } })
+  return data
+}
+
+export async function fetchContact(contactId) {
+  if (USE_MOCK_DATA) {
+    await wait()
+    const contact = mockContacts.find((item) => item._id === contactId)
+    if (!contact) throw new Error('Contact not found')
+    return contact
+  }
+  const { data } = await api.get(`/contacts/${contactId}`)
   return data
 }
 
@@ -27,6 +39,51 @@ export async function createContact(contact) {
   return data
 }
 
+export async function updateContact(contactId, changes) {
+  if (USE_MOCK_DATA) {
+    await wait()
+    const contact = mockContacts.find((item) => item._id === contactId)
+    if (!contact) throw new Error('Contact not found')
+    Object.assign(contact, changes)
+    return contact
+  }
+  const { data } = await api.patch(`/contacts/${contactId}`, changes)
+  return data
+}
+
+export async function mergeContacts(primaryId, duplicateId) {
+  if (USE_MOCK_DATA) {
+    await wait()
+    const primary = mockContacts.find((item) => item._id === primaryId)
+    const duplicate = mockContacts.find((item) => item._id === duplicateId)
+    if (!primary || !duplicate) throw new Error('Contact not found')
+    primary.aliases = [...new Set([...(primary.aliases || []), duplicate.name, ...(duplicate.aliases || [])])]
+    primary.balancePaise += duplicate.balancePaise || 0
+    mockContacts.splice(mockContacts.indexOf(duplicate), 1)
+    return { contact: primary, mergedContactId: duplicateId }
+  }
+  const { data } = await api.post(`/contacts/${primaryId}/merge`, { duplicateId })
+  return data
+}
+
+export async function previewReminder(contactId) {
+  if (USE_MOCK_DATA) {
+    await wait()
+    const contact = mockContacts.find((item) => item._id === contactId)
+    if (!contact?.phone) throw new Error('Add a phone number before sending a reminder.')
+    if ((contact.balancePaise || 0) <= 0) throw new Error('This contact has no outstanding Lena balance.')
+    return { contact: { id: contact._id, name: contact.name, phone: contact.phone }, balancePaise: contact.balancePaise, message: `Namaste ${contact.name}, aapke khaate mein ₹${(contact.balancePaise / 100).toLocaleString('en-IN')} baaki hai. Payment ho chuka ho to is message ko ignore karein. Dhanyavaad.`, canSend: true, nextAvailableAt: null }
+  }
+  const { data } = await api.post('/reminders/preview', { contactId })
+  return data
+}
+
+export async function sendReminder(contactId) {
+  if (USE_MOCK_DATA) { await wait(); return { status: 'SENT', sentAt: new Date().toISOString() } }
+  const { data } = await api.post('/reminders/send', { contactId })
+  return data
+}
+
 export async function fetchPending() {
   if (USE_MOCK_DATA) {
     await wait()
@@ -36,14 +93,15 @@ export async function fetchPending() {
   return data
 }
 
-export async function fetchContactEntries(contactId) {
+export async function fetchContactEntries(contactId, { page = 1, limit = 20 } = {}) {
   if (USE_MOCK_DATA) {
     await wait()
     const contact = mockContacts.find((item) => item._id === contactId)
     const items = mockEntries[contactId] || []
-    return { items, balancePaise: contact?.balancePaise || 0, total: items.length }
+    const start = (page - 1) * limit
+    return { items: items.slice(start, start + limit), balancePaise: contact?.balancePaise || 0, total: items.length, page, limit, totalPages: Math.ceil(items.length / limit) }
   }
-  const { data } = await api.get(`/contacts/${contactId}/entries`)
+  const { data } = await api.get(`/contacts/${contactId}/entries`, { params: { page, limit } })
   return data
 }
 
@@ -82,9 +140,17 @@ export async function undoEntry(entryId) {
 export async function fetchVoiceNotes(params = {}) {
   if (USE_MOCK_DATA) {
     await wait()
-    return { items: mockVoiceNotes, total: mockVoiceNotes.length }
+    const filtered = params.status ? mockVoiceNotes.filter((item) => item.status === params.status) : mockVoiceNotes
+    const page = Number(params.page || 1); const limit = Number(params.limit || 20); const start = (page - 1) * limit
+    return { items: filtered.slice(start, start + limit), page, limit, total: filtered.length, totalPages: Math.ceil(filtered.length / limit) }
   }
   const { data } = await api.get('/voice', { params })
+  return data
+}
+
+export async function rerunVoiceNote(noteId, transcript) {
+  if (USE_MOCK_DATA) { await wait(); return { transcript, llmJson: { intent: 'UNKNOWN' }, decision: { final: 0.5, needsConfirm: true }, latencyMs: { llm: 0 } } }
+  const { data } = await api.post(`/voice/${noteId}/rerun`, { transcript })
   return data
 }
 
@@ -131,21 +197,42 @@ export async function logoutWhatsApp() {
   return data
 }
 
-export async function fetchHealth() {
-  if (USE_MOCK_DATA) return { database: 'ready', whatsapp: 'ready', ollama: 'ready', stt: 'ready' }
-  const { data } = await api.get('/health')
+export async function fetchHealth(ollamaModel) {
+  if (USE_MOCK_DATA) return { database: 'ready', whatsapp: 'ready', ollama: 'ready', ollamaModel: 'local', ollamaModels: [], stt: 'ready', sttModel: 'local' }
+  const { data } = await api.get('/health', { params: ollamaModel ? { ollamaModel } : undefined })
   return data
 }
 
-export async function updateWhitelist(numbers) {
-  if (USE_MOCK_DATA) return { whitelist: numbers }
-  const { data } = await api.put('/wa/whitelist', { numbers })
+export async function updateWhitelist(members) {
+  if (USE_MOCK_DATA) return { whitelist: members.map((member) => typeof member === 'string' ? { number: member, role: 'staff', requiresApproval: false } : member) }
+  const body = members.every((member) => typeof member === 'string') ? { numbers: members } : { members }
+  const { data } = await api.put('/wa/whitelist', body)
   return data
 }
 
 export async function fetchReports() {
   if (USE_MOCK_DATA) return { aging: [], monthly: [] }
   const { data } = await api.get('/reports')
+  return data
+}
+
+export async function fetchDashboardSummary() {
+  if (USE_MOCK_DATA) {
+    await wait()
+    return {
+      totals: { lenaPaise: mockContacts.reduce((sum, item) => sum + Math.max(item.balancePaise || 0, 0), 0), denaPaise: mockContacts.reduce((sum, item) => sum + Math.abs(Math.min(item.balancePaise || 0, 0)), 0), netPaise: 0 },
+      contactCount: mockContacts.length,
+      pendingCount: mockPending.length,
+      pendingItems: mockPending.slice(0, 6),
+      todayTransactions: 0,
+      topDues: [...mockContacts].filter((item) => item.balancePaise > 0).sort((a, b) => b.balancePaise - a.balancePaise).slice(0, 5),
+      recentContacts: mockContacts.slice(0, 5),
+      recentEntries: [],
+      recentVoiceNotes: mockVoiceNotes.slice(0, 5),
+      monthly: [],
+    }
+  }
+  const { data } = await api.get('/reports/summary')
   return data
 }
 
