@@ -29,6 +29,16 @@ function balancePhrase(contactName, balancePaise) {
   return balancePaise >= 0 ? `${contactName} se lena: ${formatMoney(balancePaise)}` : `${contactName} ko dena: ${formatMoney(balancePaise)}`;
 }
 
+function normalizePhone(value) {
+  if (value == null || String(value).trim() === "") return "";
+  const phone = String(value).trim().replace(/[\s()-]/g, "");
+  const digits = phone.replace(/^\+/, "");
+  if (!/^\+?\d{7,15}$/.test(phone) || digits.length < 7 || digits.length > 15) {
+    throw new ledger.LedgerError("Phone number must contain 7 to 15 digits", 400, "INVALID_PHONE");
+  }
+  return phone;
+}
+
 async function findCandidates(ownerId, rawName) {
   if (!rawName) return [];
   const contacts = await Contact.find({ ownerId, isActive: true }).lean();
@@ -45,6 +55,28 @@ async function createPending(ownerId, job, proposal, options, prompt) {
 }
 
 async function executeProposal(ownerId, job, proposal) {
+  if (proposal.intent === "ADD_CONTACT") {
+    const name = String(proposal.name || "").trim();
+    if (!name) return { status: "AWAITING_CONFIRMATION", reply: "Contact ka naam batayein." };
+    const normalizedName = normalizeName(name);
+    const existing = await Contact.findOne({ ownerId, normalizedName, isActive: true });
+    if (existing) throw new ledger.LedgerError(`${existing.name} contact pehle se maujood hai`, 409, "CONTACT_EXISTS");
+    const contact = await Contact.create({ ownerId, name, normalizedName, phone: normalizePhone(proposal.phone), aliases: [], balancePaise: 0, isActive: true });
+    return { status: "APPLIED", contact, balancePaise: 0, reply: `${contact.name} ka contact bana diya${contact.phone ? ` · ${contact.phone}` : ""}.` };
+  }
+
+  if (proposal.intent === "UPDATE_CONTACT") {
+    if (!proposal.contactId) return { status: "AWAITING_CONFIRMATION", reply: "Kaun se contact ki details update karni hain?" };
+    const phone = normalizePhone(proposal.phone);
+    if (!phone) return { status: "AWAITING_CONFIRMATION", reply: "Naya phone number batayein." };
+    const updated = await Contact.findOneAndUpdate(
+      { _id: proposal.contactId, ownerId, isActive: true, mergedIntoId: null },
+      { $set: { phone } }, { returnDocument: "after" }
+    );
+    if (!updated) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
+    return { status: "APPLIED", contact: updated, reply: `${updated.name} ka phone number update kar diya.` };
+  }
+
   if (proposal.intent === "UNDO_LAST" || proposal.intent === "UNDO_ENTRY") {
     let entryId = proposal.entryId;
     if (!entryId) {
@@ -103,8 +135,9 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
   }
   await saveVoiceNote(ownerId, job, { status: "RECEIVED", transcript: "", error: null });
   const parserAmountPaise = Number.isSafeInteger(analysis.parserAmountPaise) ? analysis.parserAmountPaise : null;
+  const intent = llm.intent || "UNKNOWN";
   const name = llm.name || llm.contactName || analysis.name || null;
-  const candidateMatches = await findCandidates(ownerId, name);
+  const candidateMatches = intent === "ADD_CONTACT" ? [] : await findCandidates(ownerId, name);
   const match = {
     candidates: candidateMatches,
     best: candidateMatches[0] || null,
@@ -112,7 +145,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
   };
   const settings = analysis.settings || {};
   const decision = decide({ sttConf: analysis.sttConf ?? analysis.confidence?.stt ?? 1, llm, parserAmountPaise, match, settings });
-  if (job.requiresApproval && (INTENT_TYPES[llm.intent] || ["UNDO_LAST", "UNDO_ENTRY"].includes(llm.intent))) {
+  if (job.requiresApproval && (INTENT_TYPES[llm.intent] || ["UNDO_LAST", "UNDO_ENTRY", "SEND_REMINDER", "ADD_CONTACT", "UPDATE_CONTACT"].includes(llm.intent))) {
     decision.needsConfirm = true;
     decision.reasons.push("STAFF_APPROVAL");
   }
@@ -133,10 +166,9 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
     voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "TRANSCRIBED" });
     voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "PARSED" });
 
-    const intent = llm.intent || "UNKNOWN";
     let proposal = {
       intent, contactId: selected?._id || null, name, amountPaise, requiresApproval: job.requiresApproval === true,
-      note: llm.note || "", source: job.kind === "TEXT" ? "TEXT" : "VOICE", by: job.from || "owner",
+      note: llm.note || "", phone: llm.phone || null, source: job.kind === "TEXT" ? "TEXT" : "VOICE", by: job.from || "owner",
     };
     if (options.proposal) proposal = { ...proposal, ...options.proposal };
 
@@ -146,8 +178,41 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
     }
 
-    if ((INTENT_TYPES[intent] || intent === "SEND_REMINDER") && !proposal.contactId && !name) {
-      const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, [], "Kis contact ka hisaab update karna hai? Naam batayein.");
+    if ((INTENT_TYPES[intent] || ["SEND_REMINDER", "UPDATE_CONTACT"].includes(intent)) && !proposal.contactId && !name) {
+      const prompt = intent === "SEND_REMINDER" ? "Payment reminder kis customer ko bhejna hai?" : intent === "UPDATE_CONTACT" ? "Kis contact ki details update karni hain? Dashboard se contact chunein." : "Kis contact ka hisaab update karna hai? Naam batayein.";
+      const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, [], prompt);
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id, reply: pending.prompt } });
+      return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
+    }
+
+    if (intent === "ADD_CONTACT" && !name) {
+      const pending = await createPending(ownerId, job, { ...proposal, missing: "name" }, [], "Naya contact ka naam kya hai?");
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_NAME", pendingActionId: pending._id, reply: pending.prompt } });
+      return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
+    }
+
+    if (intent === "UPDATE_CONTACT" && !proposal.contactId) {
+      const optionsForPending = candidateMatches.slice(0, 5);
+      const prompt = optionsForPending.length
+        ? `Kaun sa contact update karna hai? ${optionsForPending.map(({ contact }, index) => `${index + 1}) ${contact.name}`).join("  ")}`
+        : "Kaun sa contact update karna hai? Dashboard se contact chunein.";
+      const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, optionsForPending, prompt);
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id, reply: pending.prompt } });
+      return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
+    }
+
+    if (intent === "UPDATE_CONTACT" && !proposal.phone) {
+      const pending = await createPending(ownerId, job, { ...proposal, missing: "phone" }, [], `Naya phone number kya hai${name ? `, ${name}` : ""}?`);
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_PHONE", pendingActionId: pending._id, reply: pending.prompt } });
+      return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
+    }
+
+    if (intent === "SEND_REMINDER" && !proposal.contactId) {
+      const optionsForPending = candidateMatches.slice(0, 5);
+      const prompt = optionsForPending.length
+        ? `Reminder kis ko bhejein? ${optionsForPending.map(({ contact }, index) => `${index + 1}) ${contact.name}`).join("  ")}`
+        : "Payment reminder kis customer ko bhejna hai? Dashboard se contact chunein.";
+      const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, optionsForPending, prompt);
       voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id, reply: pending.prompt } });
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
     }
@@ -206,7 +271,11 @@ async function confirmPendingAction(ownerIdValue, pendingId, metadata = {}) {
     const voiceNote = pending.voiceNoteId ? await VoiceNote.findOne({ ownerId, waMessageId: pending.voiceNoteId }) : null;
     const proposal = { ...pending.proposal, ...(metadata.contactId ? { contactId: metadata.contactId } : {}) };
     if (metadata.amountPaise != null) proposal.amountPaise = metadata.amountPaise;
+    if (metadata.name != null) proposal.name = String(metadata.name).trim();
+    if (metadata.phone != null) proposal.phone = normalizePhone(metadata.phone);
     if (proposal.missing === "amount" && !Number.isSafeInteger(proposal.amountPaise)) throw new ledger.LedgerError("Amount is required to confirm this action", 400, "AMOUNT_REQUIRED");
+    if (proposal.missing === "name" && !proposal.name) throw new ledger.LedgerError("Contact name is required", 400, "CONTACT_NAME_REQUIRED");
+    if (proposal.missing === "phone" && !proposal.phone) throw new ledger.LedgerError("Phone number is required", 400, "PHONE_REQUIRED");
     if (pending.options.length && !pending.options.some((option) => String(option.contactId) === String(proposal.contactId))) {
       throw new ledger.LedgerError("Choose one of the suggested contacts", 400, "CONTACT_SELECTION_REQUIRED");
     }
@@ -218,7 +287,7 @@ async function confirmPendingAction(ownerIdValue, pendingId, metadata = {}) {
       if (!selectedContact) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
     }
     if (proposal.missing) delete proposal.missing;
-    if (INTENT_TYPES[proposal.intent] && !proposal.contactId && proposal.name) {
+    if ((INTENT_TYPES[proposal.intent] || proposal.intent === "UPDATE_CONTACT") && !proposal.contactId && proposal.name) {
       const normalizedName = normalizeName(proposal.name);
       const contact = await Contact.findOneAndUpdate(
         { ownerId, normalizedName },
@@ -272,6 +341,16 @@ async function handlePendingReply(ownerIdValue, text, context = {}) {
   if (["nahi", "nahin", "no", "cancel"].includes(answer)) {
     await cancelPendingAction(ownerId, pending._id);
     return { status: "CANCELLED", reply: "Theek hai, entry cancel kar di." };
+  }
+  if (pending.proposal.missing === "name") {
+    const name = context.analysis?.llm?.name || String(text).trim();
+    if (name && name.length <= 80) return confirmPendingAction(ownerId, pending._id, { name, job: context.job, by: context.by });
+    return { status: "AWAITING_CONFIRMATION", reply: pending.prompt };
+  }
+  if (pending.proposal.missing === "phone") {
+    const phone = context.analysis?.llm?.phone || String(text).trim();
+    try { return confirmPendingAction(ownerId, pending._id, { phone, job: context.job, by: context.by }); }
+    catch (error) { if (error.code !== "INVALID_PHONE") throw error; return { status: "AWAITING_CONFIRMATION", reply: pending.prompt }; }
   }
   if (pending.proposal.missing === "amount") {
     let amountPaise = context.analysis?.parserAmountPaise;
