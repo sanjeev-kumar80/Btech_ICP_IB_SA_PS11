@@ -2,9 +2,9 @@ import { Slot } from '@radix-ui/react-slot'
 import { cn } from '../../lib/utils.js'
 
 const variants = {
-  default: 'bg-primary text-white hover:bg-[#172f73] shadow-sm',
-  outline: 'border border-line bg-white text-ink hover:bg-[#f8f6ef]',
-  ghost: 'text-muted hover:bg-[#f4f2ec] hover:text-ink',
+  default: 'bg-primary-solid text-white hover:bg-primary-hover shadow-sm',
+  outline: 'border border-line bg-surface text-ink hover:bg-surface-muted',
+  ghost: 'text-muted hover:bg-surface-muted hover:text-ink',
   destructive: 'bg-dena text-white hover:bg-[#991b1b]',
 }
 

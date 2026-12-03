@@ -6,6 +6,7 @@ import { ArrowRight, BookOpen, LockKeyhole } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.js'
 import { Button } from '../components/ui/button.jsx'
+import { ThemeToggle } from '../components/ui/theme-toggle.jsx'
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address').toLowerCase(),
@@ -35,6 +36,7 @@ function LoginPage() {
 
   return (
     <main className="grid min-h-screen bg-paper lg:grid-cols-[1fr_0.82fr]">
+      <ThemeToggle className="fixed right-4 top-4 z-20" />
       <section className="relative hidden overflow-hidden border-r border-line bg-[#f3eddf] p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute -right-32 -top-32 size-[440px] rounded-full border border-[#e3d9c4]" />
         <div className="absolute -right-16 -top-16 size-[310px] rounded-full border border-[#e3d9c4]" />
