@@ -121,13 +121,14 @@ const failedResult = {
 
 export const processJob = async (job, ownerId = job?.ownerId) => {
   let voiceNote;
+  let normalizedJob;
   try {
     const input = jobSchema.parse({
       ...job,
       ownerId: ownerId == null ? undefined : String(ownerId),
       kind: typeof job?.kind === "string" ? job.kind.trim().toUpperCase() : job?.kind
     });
-    const normalizedJob = { ...input, ownerId: new mongoose.Types.ObjectId(input.ownerId) };
+    normalizedJob = { ...input, ownerId: new mongoose.Types.ObjectId(input.ownerId) };
     if (normalizedJob.kind === "TEXT" && !normalizedJob.text?.trim()) {
       throw Object.assign(new Error("Text job is missing its message"), { code: "INVALID_JOB" });
     }
@@ -171,7 +172,6 @@ export const processJob = async (job, ownerId = job?.ownerId) => {
         return confirmation;
       }
     }
-
     const contacts = await Contact.find({ ownerId: normalizedJob.ownerId })
       .select("name aliases")
       .lean();
