@@ -1,7 +1,5 @@
-export const analyze = async (job) => ({
-  transcript: "",
-  sttConf: 0,
-  llm: { intent: "UNKNOWN", name: null, amountRupees: null, note: null, phone: null, confidence: 0 },
-  parserAmountPaise: null,
-  latencyMs: { stt: 0, llm: 0 }
-});
+export const analyze = async () => {
+  throw Object.assign(new Error("Voice analysis is not available until the M4 pipeline is integrated"), {
+    code: "STT_UNAVAILABLE"
+  });
+};
