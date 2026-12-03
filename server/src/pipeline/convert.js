@@ -1,7 +1,7 @@
-const fs = require("node:fs/promises");
-const os = require("node:os");
-const path = require("node:path");
-const ffmpeg = require("fluent-ffmpeg");
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import ffmpeg from "fluent-ffmpeg";
 
 const MAX_DURATION_SECONDS = 60;
 
@@ -61,7 +61,7 @@ function isEntirelySilent(stderrLines, duration) {
   return silentDuration / duration >= 0.99;
 }
 
-async function convertToWav(inputPath) {
+export async function convertToWav(inputPath) {
   if (typeof inputPath !== "string" || inputPath.trim() === "") {
     throw pipelineError("An audio file path is required", "AUDIO_INVALID");
   }
@@ -104,5 +104,3 @@ async function convertToWav(inputPath) {
     throw error;
   }
 }
-
-module.exports = { convertToWav };
