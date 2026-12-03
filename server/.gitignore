@@ -5,3 +5,9 @@ dist/
 coverage/
 *.log
 .DS_Store
+
+
+.wwebjs_auth/
+.wwebjs_cache/
+storage/audio/
+.env

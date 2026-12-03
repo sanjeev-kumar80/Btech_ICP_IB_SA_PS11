@@ -5,6 +5,7 @@ const contactSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   aliases: { type: [String], default: [] },
   phone: { type: String, default: "" },
+  isActive: { type: Boolean, default: true, index: true },
   normalizedName: { type: String, required: true, index: true },
   balancePaise: { type: Number, default: 0 },
   lastEntryAt: { type: Date, default: null },
