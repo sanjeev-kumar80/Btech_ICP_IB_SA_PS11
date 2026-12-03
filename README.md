@@ -56,6 +56,14 @@ The example env files are `server/.env.example`, `dashboard/.env.example`, and `
 
 For Cloudflare Pages or Netlify, each frontend's `public/_headers` applies immutable one-year caching to Vite's content-hashed `/assets/*` files, disables HTML caching so deployments update promptly, and sets baseline browser security headers. Authenticated and owner-specific API responses are marked `private, no-store` and must never be cached at a shared CDN. The public health response may be cached at the edge for 15 seconds. If the API is behind a trusted reverse proxy, configure `TRUST_PROXY_HOPS` to the exact number of proxy hops so feedback rate limits use the client address.
 
+## Performance
+
+- Owner-scoped report, dashboard and contact-list reads use a short-lived Redis cache. Configure `REDIS_URL` to enable the shared cache; if Redis is unset or unavailable, the server falls back to a bounded in-memory TTL cache. Ledger and contact writes invalidate that owner's cached data.
+- Express compresses responses over 1 KB when the browser accepts gzip or deflate. CDN headers only cache Vite's content-hashed assets; never place authenticated API data in a shared cache.
+- The public landing page defers below-the-fold sections until they approach the viewport. The dashboard already lazy-loads route chunks; contact search waits 300 ms after typing before requesting a new page.
+- Contact, ledger, voice-note, pending-action and reminder lists use bounded pagination with stable sort keys. MongoDB compound indexes target owner-scoped page and status filters, and list queries select only fields needed by the screen and use `.lean()`.
+- MongoDB connections use a bounded pool and explicit server-selection and queue timeouts to avoid unbounded request waits.
+
 WhatsApp session credentials are saved under the server's configured local session directory. Back up or remove that directory only when you intend to preserve or reset the linked session. `npm run seed` in `server/` inserts demo records and should only be used with a disposable development database.
 
 ## Build

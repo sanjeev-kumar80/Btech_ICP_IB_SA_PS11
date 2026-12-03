@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Contact from "../models/Contact.js";
 import Entry from "../models/Entry.js";
 import VoiceNote from "../models/VoiceNote.js";
+import { invalidateOwnerCache } from "./cache.service.js";
 
 export const DIRECTIONS = Object.freeze({
   CREDIT: 1, ADD_CREDIT: 1,
@@ -115,12 +116,14 @@ async function addEntry(input) {
     return entry;
   };
 
-  return runInTransaction(create, async () => {
+  const entry = await runInTransaction(create, async () => {
     await ensureWritableContact(contactId, ownerId);
     const entry = await create(null);
     await rebuildBalance(contactId, ownerId);
     return entry;
   });
+  await invalidateOwnerCache(ownerId);
+  return entry;
 }
 
 async function getBalance(contactId, ownerId) {
@@ -166,7 +169,9 @@ async function undoEntry(entryId, ownerId, metadata = {}) {
       return result;
     });
     const canonicalContactId = await resolveBalanceContactId(result.original.contactId, ownerId);
-    return { ...result, balancePaise: await getBalance(canonicalContactId, ownerId) };
+    const balancePaise = await getBalance(canonicalContactId, ownerId);
+    await invalidateOwnerCache(ownerId);
+    return { ...result, balancePaise };
   } catch (error) {
     if (error?.code === 11000 || error?.codeName === "DuplicateKey") throw new LedgerError("Entry has already been undone", 409, "ALREADY_UNDONE");
     throw error;
