@@ -1,5 +1,5 @@
-const fs = require("node:fs/promises");
-const { convertToWav } = require("./convert");
+import fs from "node:fs/promises";
+import { convertToWav } from "./convert.js";
 
 function sttError(message, code, cause) {
   const error = new Error(message, cause ? { cause } : undefined);
@@ -7,7 +7,7 @@ function sttError(message, code, cause) {
   return error;
 }
 
-async function transcribeAudio(audioPath) {
+export async function transcribeAudio(audioPath) {
   const endpoint = process.env.STT_URL;
   if (!endpoint) {
     throw sttError("STT_URL is not configured; speech transcription is unavailable", "STT_UNAVAILABLE");
@@ -62,5 +62,3 @@ async function transcribeAudio(audioPath) {
     await converted.cleanup();
   }
 }
-
-module.exports = { transcribeAudio };
