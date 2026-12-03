@@ -132,13 +132,13 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
 
     if (["ADD_CREDIT", "PAYMENT_MADE", "PAYMENT_RECEIVED", "ADD_DEBIT"].includes(intent) && amountPaise == null) {
       const pending = await createPending(ownerId, job, { ...proposal, missing: "amount" }, [], "Kitne rupaye? Amount batayein.");
-      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_AMOUNT", pendingActionId: pending._id } });
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_AMOUNT", pendingActionId: pending._id, reply: pending.prompt } });
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
     }
 
     if (INTENT_TYPES[intent] && !proposal.contactId && !name) {
       const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, [], "Kis contact ka hisaab update karna hai? Naam batayein.");
-      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id } });
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id, reply: pending.prompt } });
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
     }
 
@@ -167,7 +167,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
         ? `Kaun? ${optionsForPending.map(({ contact }, index) => `${index + 1}) ${contact.name}`).join("  ")}`
         : intent === "UNDO_LAST" ? "Last entry reverse kar doon? haan/nahi" : `Is entry ko confirm karein? ${name ? `${name}, ` : ""}${amountPaise == null ? "" : formatMoney(amountPaise)} — haan/nahi`;
       const pending = await createPending(ownerId, job, proposal, optionsForPending, prompt);
-      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CONFIRM", pendingActionId: pending._id } });
+      voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CONFIRM", pendingActionId: pending._id, reply: pending.prompt } });
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: prompt };
     }
 
@@ -197,6 +197,16 @@ async function confirmPendingAction(ownerIdValue, pendingId, metadata = {}) {
     const proposal = { ...pending.proposal, ...(metadata.contactId ? { contactId: metadata.contactId } : {}) };
     if (metadata.amountPaise != null) proposal.amountPaise = metadata.amountPaise;
     if (proposal.missing === "amount" && !Number.isSafeInteger(proposal.amountPaise)) throw new ledger.LedgerError("Amount is required to confirm this action", 400, "AMOUNT_REQUIRED");
+    if (pending.options.length && !pending.options.some((option) => String(option.contactId) === String(proposal.contactId))) {
+      throw new ledger.LedgerError("Choose one of the suggested contacts", 400, "CONTACT_SELECTION_REQUIRED");
+    }
+    if (proposal.missing === "contact" && !proposal.contactId) {
+      throw new ledger.LedgerError("Choose a contact before confirming", 400, "CONTACT_SELECTION_REQUIRED");
+    }
+    if (proposal.contactId) {
+      const selectedContact = await Contact.findOne({ _id: proposal.contactId, ownerId }).select("_id");
+      if (!selectedContact) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
+    }
     if (proposal.missing) delete proposal.missing;
     if (INTENT_TYPES[proposal.intent] && !proposal.contactId && proposal.name) {
       const normalizedName = normalizeName(proposal.name);

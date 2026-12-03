@@ -15,7 +15,9 @@ const ownerSchema = new mongoose.Schema({
   whitelist: { type: [whitelistSchema], default: [] },
   settings: {
     confThreshold: { type: Number, min: 0, max: 1, default: 0.75 },
-    bigAmountPaise: { type: Number, min: 0, default: 500000 }
+    bigAmountPaise: { type: Number, min: 0, default: 500000 },
+    replyLanguage: { type: String, enum: ["hinglish", "hindi", "english"], default: "hinglish" },
+    replyStyle: { type: String, enum: ["concise", "friendly"], default: "concise" }
   }
 }, { timestamps: true });
 

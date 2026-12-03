@@ -8,8 +8,7 @@ const contactSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true, index: true },
   normalizedName: { type: String, required: true, index: true },
   balancePaise: { type: Number, default: 0 },
-  lastEntryAt: { type: Date, default: null },
-  isActive: { type: Boolean, default: true }
+  lastEntryAt: { type: Date, default: null }
 }, { timestamps: true });
 
 contactSchema.index({ ownerId: 1, normalizedName: 1 });

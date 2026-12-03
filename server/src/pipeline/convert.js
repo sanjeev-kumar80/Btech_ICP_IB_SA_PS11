@@ -2,8 +2,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import ffmpeg from "fluent-ffmpeg";
+import { env } from "../config/env.js";
 
-const MAX_DURATION_SECONDS = 60;
+const MAX_DURATION_SECONDS = env.MAX_AUDIO_SECONDS;
 
 function pipelineError(message, code, cause) {
   const error = new Error(message, cause ? { cause } : undefined);
