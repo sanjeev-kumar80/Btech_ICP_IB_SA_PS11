@@ -10,10 +10,12 @@ import { Skeleton } from '../components/ui/skeleton.jsx'
 import { BalanceChip } from '../components/ui/balance-chip.jsx'
 import { Link } from 'react-router-dom'
 import { createContact, fetchContacts } from '../services/dashboardData.js'
+import { useDebouncedValue } from '../hooks/useDebouncedValue.js'
 
 function ContactsPage() {
   const [contacts, setContacts] = useState([])
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
   const [state, setState] = useState('loading')
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name: '', phone: '' })
@@ -26,7 +28,7 @@ function ContactsPage() {
 
   useEffect(() => {
     let active = true
-    fetchContacts(search, { page, limit: 20 })
+    fetchContacts(debouncedSearch, { page, limit: 20 })
       .then((data) => {
         if (!active) return
         setContacts(data.items || [])
@@ -36,11 +38,11 @@ function ContactsPage() {
       })
       .catch(() => { if (active) setState('error') })
     return () => { active = false }
-  }, [search, refresh, page])
+  }, [debouncedSearch, refresh, page])
 
   function retryContacts() {
     setState('loading')
-    fetchContacts(search, { page, limit: 20 })
+    fetchContacts(debouncedSearch, { page, limit: 20 })
       .then((data) => {
         setContacts(data.items || [])
         setTotalPages(data.totalPages || 1)
