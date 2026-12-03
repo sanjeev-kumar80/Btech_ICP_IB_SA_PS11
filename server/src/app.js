@@ -1,44 +1,60 @@
 
-const express = require("express");
-const cors = require("cors");
-const cookieParser = require("cookie-parser");
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import authRoutes from "./routes/auth.js";
+import contactRoutes from "./routes/contacts.js";
+import pendingRoutes from "./routes/pending.js";
+import ledgerRoutes from "./routes/ledger.js";
+import { env } from "./config/env.js";
 
 const app = express();
 
+app.use(helmet());
 app.use(cors({
-  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  origin: env.DASHBOARD_URL,
   credentials: true
 }));
-
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Health check API
-app.get("/api/health", (req, res) => {
+app.get(["/", "/health", "/api/v1/health"], (req, res) => {
   res.status(200).json({
     success: true,
-    message: "DevSpace API is running",
-    environment: process.env.NODE_ENV
+    data: { status: "ok" },
+    message: "Munim AI API is running"
   });
 });
 
-// 404 handler
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/contacts", contactRoutes);
+app.use("/api/v1/pending", pendingRoutes);
+app.use("/api/v1", ledgerRoutes);
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route not found: ${req.originalUrl}`
+    error: { code: "NOT_FOUND", message: `Route not found: ${req.originalUrl}` }
   });
 });
 
-// Global error handler
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-
-  res.status(err.statusCode || 500).json({
+  if (res.headersSent) return next(err);
+  const isValidationError = err.name === "ZodError" || err.type === "entity.parse.failed";
+  const statusCode = err.statusCode || err.status || (isValidationError ? 400 : 500);
+  const code = err.code === "entity.parse.failed"
+    ? "VALIDATION_ERROR"
+    : err.code || (isValidationError ? "VALIDATION_ERROR" : "INTERNAL_ERROR");
+  if (process.env.NODE_ENV !== "test") console.error(err);
+  res.status(statusCode).json({
     success: false,
-    message: err.message || "Internal Server Error"
+    error: {
+      code,
+      message: err.name === "ZodError" ? err.issues[0]?.message || "Invalid request" : isValidationError ? "Malformed JSON request body" : err.message
+    }
   });
 });
 
-module.exports = app;
+export default app;
