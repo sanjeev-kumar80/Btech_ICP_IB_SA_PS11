@@ -6,15 +6,14 @@ import VoiceNote from "../models/VoiceNote.js";
 import PendingAction from "../models/PendingAction.js";
 import * as ledger from "../services/ledger.service.js";
 import * as apply from "../pipeline/apply.js";
+import { paginationMeta, paginationSchema } from "../utils/pagination.js";
 
 const entryBody = z.object({
   type: z.enum(["CREDIT", "ADD_CREDIT", "PAYMENT_RECEIVED", "DEBIT", "ADD_DEBIT", "PAYMENT_MADE"]),
   amountPaise: z.number().int().positive().safe(),
   note: z.string().trim().max(500).optional().default(""),
 }).strict();
-const listQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+const listQuery = paginationSchema.extend({
   sort: z.string().max(100).optional(),
   search: z.string().max(200).optional(),
   status: z.enum(["RECEIVED", "TRANSCRIBED", "PARSED", "APPLIED", "AWAITING_CONFIRMATION", "FAILED"]).optional(),
@@ -57,7 +56,7 @@ async function listEntries(req, res) {
     Entry.countDocuments({ ownerId, contactId: { $in: contactIds } }),
     ledger.getBalance(contact._id, ownerId),
   ]);
-  return res.json({ success: true, data: { items, balancePaise, page, limit, total, totalPages: Math.ceil(total / limit) } });
+  return res.json({ success: true, data: { items, balancePaise, ...paginationMeta({ page, limit, total }) } });
 }
 
 async function addManualEntry(req, res) {
@@ -88,7 +87,7 @@ async function listVoiceNotes(req, res) {
     VoiceNote.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
     VoiceNote.countDocuments(filter),
   ]);
-  return res.json({ success: true, data: { items, page, limit, total, totalPages: Math.ceil(total / limit) } });
+  return res.json({ success: true, data: { items, ...paginationMeta({ page, limit, total }) } });
 }
 
 async function listPending(req, res) {
@@ -100,7 +99,7 @@ async function listPending(req, res) {
     PendingAction.find(filter).sort({ createdAt: -1, _id: -1 }).skip(paging.skip).limit(paging.limit).lean(),
     PendingAction.countDocuments(filter),
   ]);
-  return res.json({ success: true, data: { items, page: paging.page, limit: paging.limit, total, totalPages: Math.ceil(total / paging.limit) } });
+  return res.json({ success: true, data: { items, ...paginationMeta({ page: paging.page, limit: paging.limit, total }) } });
 }
 
 async function confirmPending(req, res) {

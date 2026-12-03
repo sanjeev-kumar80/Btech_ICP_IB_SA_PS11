@@ -2,6 +2,7 @@ import { z } from "zod";
 import Entry from "../models/Entry.js";
 import Contact from "../models/Contact.js";
 import { addEntry, undoEntry, getBalance } from "../services/ledger.service.js";
+import { paginationMeta, paginationSchema } from "../utils/pagination.js";
 
 const entrySchema = z.object({
   type: z.enum(["ADD_CREDIT", "PAYMENT_RECEIVED", "ADD_DEBIT", "PAYMENT_MADE"]),
@@ -9,11 +10,6 @@ const entrySchema = z.object({
   note: z.string().max(500).optional().default(""),
   date: z.string().datetime().optional()
 });
-const paginationSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-}).strict();
-
 export const listEntries = async (req, res) => {
   const contact = await Contact.findOne({ _id: req.params.id, ownerId: req.ownerId }).lean();
   if (!contact) return res.status(404).json({
@@ -30,10 +26,7 @@ export const listEntries = async (req, res) => {
     success: true,
     data: {
       items,
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
+      ...paginationMeta({ page, limit, total }),
       balancePaise: await getBalance(contact._id, req.ownerId)
     },
     message: "Khata fetched"

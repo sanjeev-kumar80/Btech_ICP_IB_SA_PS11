@@ -14,11 +14,13 @@ import reportsRoutes from "./routes/reports.js";
 import remindersRoutes from "./routes/reminders.js";
 import feedbackRoutes from "./routes/feedback.js";
 import { env } from "./config/env.js";
+import { responseCompression } from "./middleware/responseCompression.js";
 
 const app = express();
 app.set("trust proxy", env.TRUST_PROXY_HOPS);
 
 app.use(helmet());
+app.use(responseCompression);
 const allowedOrigins = new Set([
   env.DASHBOARD_URL,
   env.CLIENT_URL,
