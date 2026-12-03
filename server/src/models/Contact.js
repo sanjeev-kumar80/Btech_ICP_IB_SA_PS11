@@ -8,6 +8,9 @@ const contactSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true, index: true },
   normalizedName: { type: String, required: true, index: true },
   balancePaise: { type: Number, default: 0 },
+  mergedIntoId: { type: mongoose.Schema.Types.ObjectId, ref: "Contact", default: null, index: true },
+  lastReminderAt: { type: Date, default: null },
+  reminderLockToken: { type: String, default: null },
   lastEntryAt: { type: Date, default: null }
 }, { timestamps: true });
 

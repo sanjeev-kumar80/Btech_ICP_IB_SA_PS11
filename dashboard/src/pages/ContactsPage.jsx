@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Search, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Plus, Search, Users } from 'lucide-react'
 import { Button } from '../components/ui/button.jsx'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.jsx'
 import { DataTable } from '../components/ui/data-table.jsx'
@@ -20,24 +20,31 @@ function ContactsPage() {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     let active = true
-    fetchContacts(search)
+    fetchContacts(search, { page, limit: 20 })
       .then((data) => {
         if (!active) return
-        setContacts(data.items)
+        setContacts(data.items || [])
+        setTotalPages(data.totalPages || 1)
+        setTotal(data.total || 0)
         setState('ready')
       })
       .catch(() => { if (active) setState('error') })
     return () => { active = false }
-  }, [search, refresh])
+  }, [search, refresh, page])
 
   function retryContacts() {
     setState('loading')
-    fetchContacts(search)
+    fetchContacts(search, { page, limit: 20 })
       .then((data) => {
-        setContacts(data.items)
+        setContacts(data.items || [])
+        setTotalPages(data.totalPages || 1)
+        setTotal(data.total || 0)
         setState('ready')
       })
       .catch(() => setState('error'))
@@ -51,6 +58,7 @@ function ContactsPage() {
       await createContact(form)
       setOpen(false)
       setForm({ name: '', phone: '' })
+      setPage(1)
       setRefresh((value) => value + 1)
     } catch (error) {
       setFormError(error.message || 'Could not save this contact.')
@@ -93,7 +101,7 @@ function ContactsPage() {
           <div><CardTitle>Customer list</CardTitle><p className="mt-1 text-xs text-muted">Search by name, alias or phone number.</p></div>
           <label className="flex h-10 w-full items-center gap-2 rounded-md border border-line bg-white px-3 text-muted sm:max-w-75">
             <Search size={16} aria-hidden="true" /><span className="sr-only">Search contacts</span>
-            <input className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-[#a0a4a1]" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search contacts" />
+            <input className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-[#a0a4a1]" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search contacts" />
           </label>
         </CardHeader>
         <CardContent className="px-0 pb-0">
@@ -101,6 +109,7 @@ function ContactsPage() {
             <DataTable columns={columns} data={contacts} emptyState={<EmptyState icon={Users} title={search ? 'No matching contacts' : 'Your khata is ready'} description={search ? 'Try another name or phone number.' : 'Add your first customer to get started.'} action={!search && <Button onClick={() => setOpen(true)} size="sm"><Plus size={14} /> Add contact</Button>} />} />
           )}
         </CardContent>
+        {state === 'ready' && total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3"><p className="text-xs text-muted">Showing {(page - 1) * 20 + 1}–{Math.min(page * 20, total)} of {total}</p><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}><ArrowLeft size={13} /> Previous</Button><Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Next <ArrowRight size={13} /></Button></div></div>}
       </Card>
     </div>
   )
