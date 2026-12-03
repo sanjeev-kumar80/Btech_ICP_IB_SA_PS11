@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Plus, Search, Users } from 'lucide-react'
+import { ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/button.jsx'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.jsx'
 import { DataTable } from '../components/ui/data-table.jsx'
@@ -59,7 +60,7 @@ function ContactsPage() {
   }
 
   const columns = [
-    { key: 'name', header: 'Customer', cell: (contact) => <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-full bg-[#edf1fa] text-xs font-bold text-primary">{contact.name?.slice(0, 1)?.toUpperCase()}</span><span className="font-semibold">{contact.name}</span></div> },
+    { key: 'name', header: 'Customer', cell: (contact) => <Link to={`/contacts/${contact._id}/khata`} className="flex items-center gap-2 font-semibold text-ink hover:text-primary"><span className="grid size-9 place-items-center rounded-full bg-[#edf1fa] text-xs font-bold text-primary">{contact.name?.slice(0, 1)?.toUpperCase()}</span><span>{contact.name}</span><ChevronRight size={14} className="ml-auto" /></Link> },
     { key: 'phone', header: 'Phone number', cell: (contact) => contact.phone || <span className="text-muted">Not added</span> },
     { key: 'aliases', header: 'Aliases', cell: (contact) => contact.aliases?.length ? contact.aliases.join(', ') : <span className="text-muted">—</span> },
     { key: 'balance', header: 'Balance', cell: (contact) => <BalanceChip direction={(contact.balancePaise || 0) >= 0 ? 'lena' : 'dena'} paise={Math.abs(contact.balancePaise || 0)} /> },

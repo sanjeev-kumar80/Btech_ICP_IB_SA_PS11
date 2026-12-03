@@ -14,9 +14,11 @@ export const mockContacts = [
   { _id: 'contact-5', name: 'Sunita Traders', phone: '9765432100', aliases: ['Sunita'], balancePaise: 360000, createdAt: '2026-11-18T11:00:00.000Z' },
 ]
 
+const pendingExpiry = () => new Date(Date.now() + 10 * 60 * 1000).toISOString()
+
 export const mockPending = [
-  { _id: 'pending-1', proposal: { type: 'NAME_CONFIRMATION', amountPaise: 15000 }, options: ['Raman', 'Naman'], status: 'PENDING', createdAt: '2026-12-03T08:10:00.000Z' },
-  { _id: 'pending-2', proposal: { type: 'AMOUNT_CONFIRMATION', amountPaise: 25000 }, options: ['haan', 'nahi'], status: 'PENDING', createdAt: '2026-12-03T07:45:00.000Z' },
+  { _id: 'pending-1', proposal: { type: 'NAME_CONFIRMATION', amountPaise: 15000 }, options: ['Raman', 'Naman'], status: 'PENDING', createdAt: '2026-12-03T08:10:00.000Z', expiresAt: pendingExpiry() },
+  { _id: 'pending-2', proposal: { type: 'AMOUNT_CONFIRMATION', amountPaise: 25000 }, options: ['haan', 'nahi'], status: 'PENDING', createdAt: '2026-12-03T07:45:00.000Z', expiresAt: pendingExpiry() },
 ]
 
 export const mockVoiceNotes = [
@@ -37,9 +39,9 @@ export const mockEntries = {
 }
 
 export const mockWhatsAppStatus = {
-  state: 'QR',
-  qr: 'demo-qr',
-  linkedNumber: '919999999999',
+  state: 'DISCONNECTED',
+  qr: null,
+  linkedNumber: '',
   updatedAt: new Date().toISOString(),
 }
 

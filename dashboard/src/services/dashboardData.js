@@ -50,7 +50,7 @@ export async function fetchContactEntries(contactId) {
 export async function createEntry(contactId, entry) {
   if (USE_MOCK_DATA) {
     await wait()
-    const amountPaise = Math.round(Number(entry.amountRupees) * 100)
+    const amountPaise = Number(entry.amountPaise)
     const direction = entry.type === 'ADD_CREDIT' || entry.type === 'PAYMENT_MADE' ? 1 : -1
     const created = { _id: `entry-${Date.now()}`, type: entry.type, amountPaise, direction, note: entry.note || '', source: 'manual', date: new Date().toISOString() }
     mockEntries[contactId] = [created, ...(mockEntries[contactId] || [])]
