@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { Badge } from '../components/ui/badge.jsx'
 import { Button } from '../components/ui/button.jsx'
@@ -8,8 +8,10 @@ import { connectWhatsApp, fetchHealth, fetchSettings, fetchWhatsAppStatus, logou
 
 export default function ConnectPage() {
   const [wa, setWa] = useState(null); const [health, setHealth] = useState(null); const [members, setMembers] = useState([]); const [ollamaModel, setOllamaModel] = useState(''); const [state, setState] = useState('loading'); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [saved, setSaved] = useState(false)
-  async function refresh(loadSettings = false) { try { const [status, settings] = await Promise.all([fetchWhatsAppStatus(), loadSettings ? fetchSettings() : Promise.resolve({ ollamaModel })]); const checks = await fetchHealth(settings.ollamaModel); setWa(status); setHealth(checks); if (loadSettings) { setMembers(settings.whitelist || []); setOllamaModel(settings.ollamaModel || '') } setState('ready') } catch (requestError) { setError(requestError.message); setState('error') } }
-  useEffect(() => { refresh(true); const timer = window.setInterval(() => refresh(false), 4000); return () => window.clearInterval(timer) }, [])
+  const refresh = useCallback(async (loadSettings = false) => { try { const [status, settings] = await Promise.all([fetchWhatsAppStatus(), loadSettings ? fetchSettings() : Promise.resolve({ ollamaModel })]); const checks = await fetchHealth(settings.ollamaModel); setWa(status); setHealth(checks); if (loadSettings) { setMembers(settings.whitelist || []); setOllamaModel(settings.ollamaModel || '') } setState('ready') } catch (requestError) { setError(requestError.message); setState('error') } }, [ollamaModel])
+  // refresh updates UI only after its service requests settle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { refresh(true); const timer = window.setInterval(() => refresh(false), 4000); return () => window.clearInterval(timer) }, [refresh])
   async function act(fn) { setBusy(true); setError(''); try { await fn(); await refresh(); return true } catch (requestError) { setError(requestError.message || 'WhatsApp action failed.'); return false } finally { setBusy(false) } }
   async function saveList(event) { event.preventDefault(); setSaved(false); const list = members.filter((member) => member.number.trim()).map(({ number, requiresApproval }) => ({ number: number.trim(), requiresApproval: Boolean(requiresApproval) })); if (await act(async () => { const result = await updateWhitelist(list); setMembers(result.whitelist || list) })) setSaved(true) }
   const checks = [['MongoDB', health?.database], ['WhatsApp', health?.whatsapp], ['Ollama', health?.ollama], ['Speech-to-text', health?.stt]]

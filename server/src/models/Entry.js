@@ -14,4 +14,7 @@ const entrySchema = new mongoose.Schema({
   reversesEntryId: { type: mongoose.Schema.Types.ObjectId, ref: "Entry", default: null }
 }, { timestamps: true });
 
+entrySchema.index({ ownerId: 1, contactId: 1, date: -1, _id: -1 });
+entrySchema.index({ ownerId: 1, date: -1, _id: -1 });
+
 export default mongoose.model("Entry", entrySchema);

@@ -33,7 +33,7 @@ export const listContacts = async (req, res) => {
     filter.$or = [{ name: regex }, { aliases: regex }, { phone: regex }];
   }
   const [items, total] = await Promise.all([
-    Contact.find(filter).sort({ name: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Contact.find(filter).sort({ name: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     Contact.countDocuments(filter)
   ]);
   res.json({

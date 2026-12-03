@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Download, FileDown, Printer, RefreshCw } from 'lucide-react'
+import { Download, Printer, RefreshCw } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '../components/ui/button.jsx'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.jsx'
@@ -16,10 +16,11 @@ export default function ReportsPage() {
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
-    setState('loading'); setError('')
-    try { setReport({ ...emptyReport, ...(await fetchReports()) }); setState('ready') }
+    try { setReport({ ...emptyReport, ...(await fetchReports()) }); setState('ready'); setError('') }
     catch (requestError) { setError(requestError.message || 'Report data could not be loaded.'); setState('error') }
   }, [])
+  // load changes state only after the report request completes.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
   async function exportCsv() { try { await downloadReportCsv() } catch (requestError) { setError(requestError.message || 'CSV export failed.') } }
 

@@ -25,16 +25,20 @@ export default function VoiceLogPage() {
   const [rerunResults, setRerunResults] = useState({})
   const [rerunBusy, setRerunBusy] = useState('')
   const audioUrls = useRef(new Set())
+  const requestId = useRef(0)
 
   const load = useCallback(async () => {
-    setState('loading'); setError('')
+    const currentRequest = ++requestId.current
     try {
       const data = await fetchVoiceNotes({ page, limit: 20, ...(filter !== 'ALL' ? { status: filter } : {}) })
-      setItems(data.items || []); setTotalPages(data.totalPages || 1); setTotal(data.total || 0); setState('ready')
-    } catch (requestError) { setError(requestError.message || 'Voice log could not be loaded.'); setState('error') }
+      if (currentRequest !== requestId.current) return
+      setItems(data.items || []); setTotalPages(data.totalPages || 1); setTotal(data.total || 0); setState('ready'); setError('')
+    } catch (requestError) { if (currentRequest === requestId.current) { setError(requestError.message || 'Voice log could not be loaded.'); setState('error') } }
   }, [filter, page])
 
-  useEffect(() => { load() }, [load])
+  // load changes state only after its paginated request completes.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); return () => { requestId.current += 1 } }, [load])
   useEffect(() => () => audioUrls.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
   async function loadAudio(noteId) {

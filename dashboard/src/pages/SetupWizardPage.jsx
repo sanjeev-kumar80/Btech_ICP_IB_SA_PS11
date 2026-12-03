@@ -15,10 +15,11 @@ export default function SetupWizardPage() {
   const [busy, setBusy] = useState(false)
 
   async function refresh() {
-    setState('loading')
     try { const [settings, wa] = await Promise.all([fetchSettings(), fetchWhatsAppStatus()]); const checks = await fetchHealth(settings.ollamaModel); setHealth(checks); setWhatsapp(wa); setState('ready'); setError('') }
     catch (requestError) { setError(requestError.message || 'Setup status unavailable.'); setState('error') }
   }
+  // refresh changes state only after the setup checks complete.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { refresh() }, [])
   async function startWhatsApp() { setBusy(true); setError(''); try { await connectWhatsApp(); await refresh() } catch (requestError) { setError(requestError.message || 'Could not start WhatsApp.') } finally { setBusy(false) } }
 

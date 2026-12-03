@@ -12,5 +12,6 @@ const reminderSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 reminderSchema.index({ ownerId: 1, contactId: 1, createdAt: -1 });
+reminderSchema.index({ ownerId: 1, createdAt: -1, _id: -1 });
 
 export default mongoose.models.Reminder || mongoose.model("Reminder", reminderSchema);

@@ -9,6 +9,10 @@ const entrySchema = z.object({
   note: z.string().max(500).optional().default(""),
   date: z.string().datetime().optional()
 });
+const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+}).strict();
 
 export const listEntries = async (req, res) => {
   const contact = await Contact.findOne({ _id: req.params.id, ownerId: req.ownerId }).lean();
@@ -16,11 +20,10 @@ export const listEntries = async (req, res) => {
     success: false,
     error: { code: "NOT_FOUND", message: "Contact not found" }
   });
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const { page, limit } = paginationSchema.parse(req.query);
   const filter = { ownerId: req.ownerId, contactId: contact._id };
   const [items, total] = await Promise.all([
-    Entry.find(filter).sort({ date: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Entry.find(filter).sort({ date: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Entry.countDocuments(filter)
   ]);
   res.json({
