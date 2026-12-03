@@ -181,7 +181,7 @@ function getCandidates(tokens) {
   return candidates;
 }
 
-function parseAmount(text) {
+export function parseAmount(text) {
   if (typeof text !== "string" || text.trim() === "") return null;
 
   const candidates = getCandidates(tokenize(text));
@@ -198,5 +198,3 @@ function parseAmount(text) {
   const paise = Math.round(candidates[0].rupees * 100);
   return Number.isSafeInteger(paise) ? paise : null;
 }
-
-module.exports = { parseAmount };
