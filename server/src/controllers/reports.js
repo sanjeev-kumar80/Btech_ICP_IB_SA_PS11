@@ -1,7 +1,11 @@
-import { getOwnerReport, exportOwnerCsv } from "../services/reports.service.js";
+import { getOwnerReport, getDashboardSummary as getSummary, exportOwnerCsv } from "../services/reports.service.js";
 
 export async function getReports(req, res) {
   return res.json({ success: true, data: await getOwnerReport(req.ownerId), message: "Reports fetched" });
+}
+
+export async function getDashboardSummary(req, res) {
+  return res.json({ success: true, data: await getSummary(req.ownerId), message: "Dashboard summary fetched" });
 }
 
 export async function exportCsv(req, res) {
