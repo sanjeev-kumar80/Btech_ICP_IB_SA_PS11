@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BookOpen, Menu, X } from 'lucide-react'
 import { dashboardUrl } from '../../lib/links.js'
 
 const navItems = [
-  ['How it works', '#how-it-works'],
-  ['Features', '#features'],
-  ['Privacy', '#privacy'],
-  ['Tech', '#tech'],
+  ['How it works', '/#how-it-works'],
+  ['Features', '/#features'],
+  ['Privacy', '/#privacy'],
+  ['Tech', '/#tech'],
+  ['Feedback', '/#feedback'],
 ]
 
 function Navbar() {
@@ -17,10 +19,10 @@ function Navbar() {
   return (
     <header className="site-header">
       <nav className="nav-shell" aria-label="Main navigation">
-        <a className="brand" href="/welcome" aria-label="Munim AI home">
+        <Link className="brand" to="/" aria-label="Munim AI home">
           <span className="brand-icon"><BookOpen size={19} aria-hidden="true" /></span>
           <span>Munim <b>AI</b></span>
-        </a>
+        </Link>
         <button
           className="menu-toggle"
           type="button"
@@ -35,6 +37,7 @@ function Navbar() {
           {navItems.map(([label, href]) => (
             <a href={href} key={href} onClick={closeMenu}>{label}</a>
           ))}
+          <Link to="/contact" onClick={closeMenu}>Contact</Link>
           <a className="button button-primary nav-cta" href={dashboardUrl}>Open Dashboard</a>
         </div>
       </nav>
