@@ -352,3 +352,12 @@ html:has(.landing-page) { scroll-behavior: smooth; }
   .feature-item { padding-inline: 11px; }
   .feature-item h3 { font-size: 12px; }
 }
+.landing-deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+  scroll-margin-top: 6rem;
+}
+
+.landing-deferred-placeholder {
+  min-height: inherit;
+}
