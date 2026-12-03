@@ -6,6 +6,10 @@ import helmet from "helmet";
 import authRoutes from "./routes/auth.js";
 import contactRoutes from "./routes/contacts.js";
 import ledgerRoutes from "./routes/ledger.routes.js";
+import pendingRoutes from "./routes/pending.js";
+import voiceRoutes from "./routes/voice.js";
+import settingsRoutes from "./routes/settings.js";
+import whatsappRoutes from "./routes/whatsapp.js";
 import { env } from "./config/env.js";
 import { getStatus } from "./bot/wa.client.js";
 
@@ -42,6 +46,10 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/contacts", contactRoutes);
+app.use("/api/v1/pending", pendingRoutes);
+app.use("/api/v1/voice", voiceRoutes);
+app.use("/api/v1/settings", settingsRoutes);
+app.use("/api/v1/wa", whatsappRoutes);
 app.use("/api/v1", ledgerRoutes);
 
 app.use((req, res) => {
