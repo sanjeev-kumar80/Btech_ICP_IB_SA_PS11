@@ -1,13 +1,17 @@
+import { lazy } from 'react'
 import Navbar from '../components/landing/Navbar.jsx'
 import Hero from '../components/landing/Hero.jsx'
-import HowItWorks from '../components/landing/HowItWorks.jsx'
-import Features from '../components/landing/Features.jsx'
-import ChatDemo from '../components/landing/ChatDemo.jsx'
-import Trust from '../components/landing/Trust.jsx'
-import TechStack from '../components/landing/TechStack.jsx'
+import DeferredSection from '../components/landing/DeferredSection.jsx'
 import CTA from '../components/landing/CTA.jsx'
 import Footer from '../components/landing/Footer.jsx'
 import './landing.css'
+
+const HowItWorks = lazy(() => import('../components/landing/HowItWorks.jsx'))
+const Features = lazy(() => import('../components/landing/Features.jsx'))
+const ChatDemo = lazy(() => import('../components/landing/ChatDemo.jsx'))
+const Trust = lazy(() => import('../components/landing/Trust.jsx'))
+const TechStack = lazy(() => import('../components/landing/TechStack.jsx'))
+const FeedbackSection = lazy(() => import('../components/landing/FeedbackSection.jsx'))
 
 const productFacts = [
   'Hindi / Hinglish / English',
@@ -40,11 +44,12 @@ function Landing() {
       <main>
         <Hero />
         <ProblemStrip />
-        <HowItWorks />
-        <Features />
-        <ChatDemo />
-        <Trust />
-        <TechStack />
+        <DeferredSection id="how-it-works" minHeight={420} Component={HowItWorks} />
+        <DeferredSection id="features" minHeight={560} Component={Features} />
+        <DeferredSection minHeight={520} Component={ChatDemo} />
+        <DeferredSection id="privacy" minHeight={480} Component={Trust} />
+        <DeferredSection id="tech" minHeight={240} Component={TechStack} />
+        <DeferredSection id="feedback" minHeight={460} Component={FeedbackSection} />
         <CTA />
       </main>
       <Footer />

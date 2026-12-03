@@ -6,15 +6,14 @@ import VoiceNote from "../models/VoiceNote.js";
 import PendingAction from "../models/PendingAction.js";
 import * as ledger from "../services/ledger.service.js";
 import * as apply from "../pipeline/apply.js";
+import { paginationMeta, paginationSchema } from "../utils/pagination.js";
 
 const entryBody = z.object({
   type: z.enum(["CREDIT", "ADD_CREDIT", "PAYMENT_RECEIVED", "DEBIT", "ADD_DEBIT", "PAYMENT_MADE"]),
   amountPaise: z.number().int().positive().safe(),
   note: z.string().trim().max(500).optional().default(""),
 }).strict();
-const listQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+const listQuery = paginationSchema.extend({
   sort: z.string().max(100).optional(),
   search: z.string().max(200).optional(),
   status: z.enum(["RECEIVED", "TRANSCRIBED", "PARSED", "APPLIED", "AWAITING_CONFIRMATION", "FAILED"]).optional(),
@@ -49,13 +48,15 @@ async function listEntries(req, res) {
   if (invalidId(req.params.id)) throw new ledger.LedgerError("Invalid contact id");
   const contact = await Contact.findOne({ _id: req.params.id, ownerId }).select("_id");
   if (!contact) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
+  const mergedContacts = await Contact.find({ ownerId, mergedIntoId: contact._id }).select("_id").lean();
+  const contactIds = [contact._id, ...mergedContacts.map((item) => item._id)];
   const { page, limit, skip } = paging;
   const [items, total, balancePaise] = await Promise.all([
-    Entry.find({ ownerId, contactId: contact._id }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).lean(),
-    Entry.countDocuments({ ownerId, contactId: contact._id }),
+    Entry.find({ ownerId, contactId: { $in: contactIds } }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+    Entry.countDocuments({ ownerId, contactId: { $in: contactIds } }),
     ledger.getBalance(contact._id, ownerId),
   ]);
-  return res.json({ success: true, data: { items, balancePaise, page, limit, total, totalPages: Math.ceil(total / limit) } });
+  return res.json({ success: true, data: { items, balancePaise, ...paginationMeta({ page, limit, total }) } });
 }
 
 async function addManualEntry(req, res) {
@@ -83,16 +84,22 @@ async function listVoiceNotes(req, res) {
   const filter = { ownerId };
   if (status) filter.status = status;
   const [items, total] = await Promise.all([
-    VoiceNote.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    VoiceNote.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
     VoiceNote.countDocuments(filter),
   ]);
-  return res.json({ success: true, data: { items, page, limit, total, totalPages: Math.ceil(total / limit) } });
+  return res.json({ success: true, data: { items, ...paginationMeta({ page, limit, total }) } });
 }
 
 async function listPending(req, res) {
   const ownerId = ownerIdOf(req);
-  const items = await PendingAction.find({ ownerId, status: "PENDING", expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).lean();
-  return res.json({ success: true, data: { items } });
+  const paging = parseListQuery(req, res);
+  if (!paging) return undefined;
+  const filter = { ownerId, status: "PENDING", expiresAt: { $gt: new Date() } };
+  const [items, total] = await Promise.all([
+    PendingAction.find(filter).sort({ createdAt: -1, _id: -1 }).skip(paging.skip).limit(paging.limit).lean(),
+    PendingAction.countDocuments(filter),
+  ]);
+  return res.json({ success: true, data: { items, ...paginationMeta({ page: paging.page, limit: paging.limit, total }) } });
 }
 
 async function confirmPending(req, res) {
@@ -100,7 +107,9 @@ async function confirmPending(req, res) {
   if (invalidId(req.params.id)) throw new ledger.LedgerError("Invalid pending action id");
   const schema = z.object({
     contactId: z.string().refine(mongoose.isValidObjectId).optional(),
-    amountPaise: z.number().int().positive().safe().optional()
+    amountPaise: z.number().int().positive().safe().optional(),
+    name: z.string().trim().min(1).max(80).optional(),
+    phone: z.string().trim().max(40).optional()
   }).strict();
   const parsed = schema.safeParse(req.body || {});
   if (!parsed.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid confirmation", details: parsed.error.issues } });

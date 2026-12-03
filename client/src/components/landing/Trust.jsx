@@ -16,7 +16,7 @@ const privacyPoints = [
 function Trust() {
   return (
     <>
-      <section className="trust-section" id="privacy">
+      <section className="trust-section">
         <div className="trust-inner">
           <div className="trust-copy">
             <p className="eyebrow">Pehle bharosa, phir hisaab</p>

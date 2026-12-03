@@ -1,20 +1,12 @@
 import { Router } from "express";
 import { authOwner } from "../middleware/authOwner.js";
+import { connect, disconnect, status, updateWhitelist } from "../controllers/whatsapp.js";
 
 const router = Router();
 router.use(authOwner);
-
-router.get("/status", async (req, res) => {
-  res.json({
-    success: true,
-    data: {
-      state: "DISCONNECTED",
-      qr: null,
-      linkedNumber: req.owner.waNumber || "",
-      updatedAt: new Date().toISOString()
-    },
-    message: "WhatsApp status fetched"
-  });
-});
+router.get("/status", status);
+router.post("/connect", connect);
+router.post("/logout", disconnect);
+router.put("/whitelist", updateWhitelist);
 
 export default router;

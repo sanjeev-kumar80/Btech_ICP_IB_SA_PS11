@@ -2,6 +2,7 @@ import { z } from "zod";
 import Entry from "../models/Entry.js";
 import Contact from "../models/Contact.js";
 import { addEntry, undoEntry, getBalance } from "../services/ledger.service.js";
+import { paginationMeta, paginationSchema } from "../utils/pagination.js";
 
 const entrySchema = z.object({
   type: z.enum(["ADD_CREDIT", "PAYMENT_RECEIVED", "ADD_DEBIT", "PAYMENT_MADE"]),
@@ -9,28 +10,23 @@ const entrySchema = z.object({
   note: z.string().max(500).optional().default(""),
   date: z.string().datetime().optional()
 });
-
 export const listEntries = async (req, res) => {
   const contact = await Contact.findOne({ _id: req.params.id, ownerId: req.ownerId }).lean();
   if (!contact) return res.status(404).json({
     success: false,
     error: { code: "NOT_FOUND", message: "Contact not found" }
   });
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const { page, limit } = paginationSchema.parse(req.query);
   const filter = { ownerId: req.ownerId, contactId: contact._id };
   const [items, total] = await Promise.all([
-    Entry.find(filter).sort({ date: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Entry.find(filter).sort({ date: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
     Entry.countDocuments(filter)
   ]);
   res.json({
     success: true,
     data: {
       items,
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
+      ...paginationMeta({ page, limit, total }),
       balancePaise: await getBalance(contact._id, req.ownerId)
     },
     message: "Khata fetched"

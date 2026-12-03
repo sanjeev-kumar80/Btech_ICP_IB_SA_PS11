@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Contact from "../models/Contact.js";
 import Entry from "../models/Entry.js";
 import VoiceNote from "../models/VoiceNote.js";
+import { invalidateOwnerCache } from "./cache.service.js";
 
 export const DIRECTIONS = Object.freeze({
   CREDIT: 1, ADD_CREDIT: 1,
@@ -52,8 +53,10 @@ async function runInTransaction(work, fallback) {
 async function rebuildBalance(contactId, ownerId) {
   const filter = { _id: contactId };
   if (ownerId) filter.ownerId = ownerId;
+  const merged = ownerId ? await Contact.find({ ownerId, mergedIntoId: contactId }).select("_id").lean() : [];
+  const contactIds = [contactId, ...merged.map((item) => item._id)].map((id) => new mongoose.Types.ObjectId(String(id)));
   const totals = await Entry.aggregate([
-    { $match: { contactId: new mongoose.Types.ObjectId(String(contactId)), ...(ownerId ? { ownerId: new mongoose.Types.ObjectId(String(ownerId)) } : {}) } },
+    { $match: { contactId: { $in: contactIds }, ...(ownerId ? { ownerId: new mongoose.Types.ObjectId(String(ownerId)) } : {}) } },
     { $group: { _id: null, balancePaise: { $sum: { $multiply: ["$direction", "$amountPaise"] } }, lastEntryAt: { $max: "$date" } } },
   ]);
   const balancePaise = totals[0]?.balancePaise || 0;
@@ -66,6 +69,20 @@ async function ensureContact(contactId, ownerId, session) {
   const contact = session ? await query.session(session) : await query;
   if (!contact) throw new LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
   return contact;
+}
+
+async function ensureWritableContact(contactId, ownerId, session) {
+  const query = Contact.findOne({ _id: contactId, ownerId, isActive: true, mergedIntoId: null });
+  const contact = session ? await query.session(session) : await query;
+  if (!contact) throw new LedgerError("Active contact not found", 404, "CONTACT_NOT_FOUND");
+  return contact;
+}
+
+async function resolveBalanceContactId(contactId, ownerId, session) {
+  const query = Contact.findOne({ _id: contactId, ownerId }).select("_id mergedIntoId");
+  const contact = session ? await query.session(session) : await query;
+  if (!contact) throw new LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
+  return contact.mergedIntoId || contact._id;
 }
 
 async function resolveVoiceNoteId(ownerId, voiceNoteId) {
@@ -88,7 +105,7 @@ async function addEntry(input) {
   const normalizedSource = String(source).toLowerCase();
 
   const create = async (session) => {
-    await ensureContact(contactId, ownerId, session);
+    await ensureWritableContact(contactId, ownerId, session);
     const [entry] = await Entry.create([{
       ownerId, contactId, type: type === "ADD_CREDIT" ? "CREDIT" : type === "ADD_DEBIT" ? "DEBIT" : type,
       amountPaise, direction, note, source: normalizedSource, by: String(by), voiceNoteId: resolvedVoiceNoteId,
@@ -99,19 +116,23 @@ async function addEntry(input) {
     return entry;
   };
 
-  return runInTransaction(create, async () => {
-    await ensureContact(contactId, ownerId);
+  const entry = await runInTransaction(create, async () => {
+    await ensureWritableContact(contactId, ownerId);
     const entry = await create(null);
     await rebuildBalance(contactId, ownerId);
     return entry;
   });
+  await invalidateOwnerCache(ownerId);
+  return entry;
 }
 
 async function getBalance(contactId, ownerId) {
   if (!mongoose.isValidObjectId(contactId) || !mongoose.isValidObjectId(ownerId)) throw new LedgerError("Invalid contactId or ownerId");
   await ensureContact(contactId, ownerId);
+  const merged = await Contact.find({ ownerId, mergedIntoId: contactId }).select("_id").lean();
+  const contactIds = [contactId, ...merged.map((item) => item._id)].map((id) => new mongoose.Types.ObjectId(String(id)));
   const totals = await Entry.aggregate([
-    { $match: { contactId: new mongoose.Types.ObjectId(String(contactId)), ownerId: new mongoose.Types.ObjectId(String(ownerId)) } },
+    { $match: { contactId: { $in: contactIds }, ownerId: new mongoose.Types.ObjectId(String(ownerId)) } },
     { $group: { _id: null, balancePaise: { $sum: { $multiply: ["$direction", "$amountPaise"] } } } },
   ]);
   return totals[0]?.balancePaise || 0;
@@ -130,23 +151,27 @@ async function undoEntry(entryId, ownerId, metadata = {}) {
     const alreadyUndone = Boolean(existingReversal);
     if (alreadyUndone) throw new LedgerError("Entry has already been undone", 409, "ALREADY_UNDONE");
     await ensureContact(original.contactId, ownerId, session);
+    const balanceContactId = await resolveBalanceContactId(original.contactId, ownerId, session);
     const [reversal] = await Entry.create([{
       ownerId, contactId: original.contactId, type: "REVERSAL", amountPaise: original.amountPaise,
       direction: -original.direction, note: metadata.note || `Reversal of ${original._id}`,
       source: String(metadata.source || original.source).toLowerCase(), by: String(metadata.by || "owner"),
       voiceNoteId: voiceNoteId || original.voiceNoteId, reversesEntryId: original._id,
     }], session ? { session } : {});
-    if (session) await Contact.updateOne({ _id: original.contactId, ownerId }, { $inc: { balancePaise: -original.direction * original.amountPaise }, $set: { lastEntryAt: reversal.date } }, { session });
+    if (session) await Contact.updateOne({ _id: balanceContactId, ownerId }, { $inc: { balancePaise: -original.direction * original.amountPaise }, $set: { lastEntryAt: reversal.date } }, { session });
     return { entry: reversal, original };
   };
 
   try {
     const result = await runInTransaction(doUndo, async () => {
       const result = await doUndo(null);
-      await rebuildBalance(result.original.contactId, ownerId);
+      await rebuildBalance(await resolveBalanceContactId(result.original.contactId, ownerId), ownerId);
       return result;
     });
-    return { ...result, balancePaise: await getBalance(result.original.contactId, ownerId) };
+    const canonicalContactId = await resolveBalanceContactId(result.original.contactId, ownerId);
+    const balancePaise = await getBalance(canonicalContactId, ownerId);
+    await invalidateOwnerCache(ownerId);
+    return { ...result, balancePaise };
   } catch (error) {
     if (error?.code === 11000 || error?.codeName === "DuplicateKey") throw new LedgerError("Entry has already been undone", 409, "ALREADY_UNDONE");
     throw error;
@@ -155,17 +180,25 @@ async function undoEntry(entryId, ownerId, metadata = {}) {
 
 async function getTotals(ownerId) {
   if (!mongoose.isValidObjectId(ownerId)) throw new LedgerError("Invalid ownerId");
-  const [totals] = await Entry.aggregate([
+  const contactTotals = await Entry.aggregate([
     { $match: { ownerId: new mongoose.Types.ObjectId(String(ownerId)) } },
     { $group: { _id: "$contactId", balancePaise: { $sum: { $multiply: ["$direction", "$amountPaise"] } } } },
-    { $group: {
-      _id: null,
-      netPaise: { $sum: "$balancePaise" },
-      lenaPaise: { $sum: { $cond: [{ $gt: ["$balancePaise", 0] }, "$balancePaise", 0] } },
-      denaPaise: { $sum: { $cond: [{ $lt: ["$balancePaise", 0] }, { $abs: "$balancePaise" }, 0] } },
-    } },
   ]);
-  return { lenaPaise: totals?.lenaPaise || 0, denaPaise: totals?.denaPaise || 0, netPaise: totals?.netPaise || 0 };
+  const contactIds = contactTotals.map((row) => row._id);
+  const contacts = await Contact.find({ ownerId, _id: { $in: contactIds } }).select("_id mergedIntoId").lean();
+  const rootById = new Map(contacts.map((contact) => [String(contact._id), String(contact.mergedIntoId || contact._id)]));
+  const mergedBalances = new Map();
+  for (const row of contactTotals) {
+    const rootId = rootById.get(String(row._id)) || String(row._id);
+    mergedBalances.set(rootId, (mergedBalances.get(rootId) || 0) + row.balancePaise);
+  }
+  let lenaPaise = 0; let denaPaise = 0; let netPaise = 0;
+  for (const balance of mergedBalances.values()) {
+    netPaise += balance;
+    if (balance > 0) lenaPaise += balance;
+    if (balance < 0) denaPaise += Math.abs(balance);
+  }
+  return { lenaPaise, denaPaise, netPaise };
 }
 
 export { addEntry, getBalance, undoEntry, getTotals, rebuildBalance, isTransactionUnsupported };

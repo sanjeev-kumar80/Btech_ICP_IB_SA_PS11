@@ -15,7 +15,9 @@ const intents = [
   "QUERY_BALANCE",
   "LIST_DUES",
   "ADD_CONTACT",
+  "UPDATE_CONTACT",
   "UNDO_LAST",
+  "SEND_REMINDER",
   "UNKNOWN"
 ];
 
@@ -26,6 +28,7 @@ const jobSchema = z.object({
   kind: z.enum(["TEXT", "VOICE"]),
   text: z.string().optional(),
   audioPath: z.string().optional(),
+  requiresApproval: z.boolean().default(false),
   receivedAt: z.coerce.date().default(() => new Date())
 });
 
@@ -52,66 +55,6 @@ const resultSchema = z.object({
   replyText: z.string().min(1),
   action: z.unknown().optional()
 });
-
-const normalizeText = (value) => value
-  .normalize("NFKC")
-  .toLowerCase()
-  .replace(/[^\p{L}\p{N}\s]/gu, "")
-  .replace(/\s+/g, " ")
-  .trim();
-
-const parseTextAmountPaise = (text) => {
-  const scaledAmount = text.match(/(?:₹|rs\.?\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)\s*(k|thousand|hazaar|हज़ार|lakh|लाख)?/i);
-  if (scaledAmount) {
-    const rupees = Number(scaledAmount[1].replaceAll(",", ""));
-    const multiplier = /^(k|thousand|hazaar|हज़ार)$/i.test(scaledAmount[2] || "")
-      ? 1000
-      : /^(lakh|लाख)$/i.test(scaledAmount[2] || "")
-        ? 100000
-        : 1;
-    const paise = Math.round(rupees * multiplier * 100);
-    return Number.isSafeInteger(paise) && paise > 0 ? paise : null;
-  }
-  if (/(?:^|[^\p{L}\p{N}])(?:sau|सौ)(?:$|[^\p{L}\p{N}])/iu.test(text)) return 10000;
-  return null;
-};
-
-const buildTextAnalysis = (job, contacts) => {
-  const text = job.text || "";
-  const normalizedText = normalizeText(text);
-  const contact = contacts.find((candidate) =>
-    [candidate.name, ...(candidate.aliases || [])]
-      .some((name) => (` ${normalizedText} `).includes(` ${normalizeText(name)} `))
-  );
-  const nameFromText = text.match(/([\p{L}\p{N}]+)\s+(?:ke\s+naam(?:\s+pe)?|ko|ne)\b/iu)?.[1] || null;
-  const name = contact?.name || nameFromText;
-  const parserAmountPaise = parseTextAmountPaise(text);
-  const amountRupees = parserAmountPaise == null ? null : parserAmountPaise / 100;
-  const intent = /\b(?:payment made|paid to|maine.*(?:diye|bhare))\b/i.test(text)
-      ? "PAYMENT_MADE"
-      : /\b(?:payment received|jama|wapas|diye|paid back)\b/i.test(text)
-        ? "PAYMENT_RECEIVED"
-      : /\b(?:debit|khareed|liya)\b/i.test(text)
-        ? "ADD_DEBIT"
-        : parserAmountPaise != null && name
-          ? "ADD_CREDIT"
-          : "UNKNOWN";
-
-  return {
-    transcript: text,
-    sttConf: 1,
-    llm: {
-      intent,
-      name,
-      amountRupees,
-      note: null,
-      phone: null,
-      confidence: intent === "UNKNOWN" ? 0 : 0.9
-    },
-    parserAmountPaise,
-    latencyMs: { stt: 0, llm: 0 }
-  };
-};
 
 const failedResult = {
   status: "FAILED",
@@ -150,40 +93,63 @@ export const processJob = async (job, ownerId = job?.ownerId) => {
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
-    if (normalizedJob.kind === "TEXT" && /^(haan|ha|yes|1|2|nahi|nahin|no)$/i.test(normalizedJob.text.trim())) {
-      const pendingAction = await PendingAction.exists({
+    if (["APPLIED", "AWAITING_CONFIRMATION"].includes(voiceNote.status) && voiceNote.action?.reply) {
+      return resultSchema.parse({ status: voiceNote.status, replyText: voiceNote.action.reply, action: voiceNote.action });
+    }
+
+    const pendingAction = await PendingAction.findOne({
         ownerId: normalizedJob.ownerId,
         status: "PENDING",
         expiresAt: { $gt: new Date() }
       });
-      if (pendingAction) {
-        const reply = await handlePendingReply(normalizedJob.ownerId, normalizedJob.text, {
-          job: normalizedJob,
-          by: normalizedJob.from
-        });
-        const confirmation = resultSchema.parse({
-          status: reply.status === "AWAITING_CONFIRMATION" ? "AWAITING_CONFIRMATION" : "APPLIED",
-          replyText: reply.replyText || reply.reply || "Theek hai.",
-          action: reply.action || null
-        });
-        await VoiceNote.updateOne({ _id: voiceNote._id }, {
-          $set: { status: confirmation.status, action: confirmation.action ?? null }
-        });
-        return confirmation;
-      }
+    const simplePendingReply = normalizedJob.kind === "TEXT" && (
+      /^(haan|ha|yes|theek hai|ok|1|2|nahi|nahin|no|cancel)$/i.test(normalizedJob.text.trim()) ||
+      (pendingAction?.proposal?.missing === "amount" && /^(?:₹|rs\.?\s*)?[0-9][0-9,]*(?:\.[0-9]{1,2})?$/i.test(normalizedJob.text.trim())) ||
+      (pendingAction?.proposal?.missing === "phone" && /^\+?[0-9 ()-]{7,20}$/.test(normalizedJob.text.trim())) ||
+      (pendingAction?.proposal?.missing === "name" && normalizedJob.text.trim().length <= 80)
+    );
+    if (pendingAction && simplePendingReply) {
+      const reply = await handlePendingReply(normalizedJob.ownerId, normalizedJob.text, { job: normalizedJob, by: normalizedJob.from });
+      const confirmation = resultSchema.parse({
+        status: reply.status === "AWAITING_CONFIRMATION" ? "AWAITING_CONFIRMATION" : "APPLIED",
+        replyText: reply.replyText || reply.reply || "Theek hai.",
+        action: reply.action || null
+      });
+      await VoiceNote.updateOne({ _id: voiceNote._id }, { $set: { status: confirmation.status, action: confirmation.action ?? null } });
+      return confirmation;
     }
     const contacts = await Contact.find({ ownerId: normalizedJob.ownerId })
       .select("name aliases")
       .lean();
-    const analysis = analysisSchema.parse(normalizedJob.kind === "VOICE"
-      ? await analyze(normalizedJob, contacts.flatMap(({ name, aliases }) => [name, ...aliases]))
-      : buildTextAnalysis(normalizedJob, contacts));
+    const analysis = analysisSchema.parse(await analyze(
+      normalizedJob,
+      contacts.flatMap(({ name, aliases }) => [name, ...aliases]),
+      owner.settings
+    ));
+
+    if (pendingAction) {
+      const pendingReply = await handlePendingReply(normalizedJob.ownerId, analysis.transcript, {
+        job: normalizedJob,
+        analysis,
+        by: normalizedJob.from
+      });
+      if (pendingReply.status !== "NO_PENDING") {
+        const result = resultSchema.parse({
+          status: pendingReply.status === "AWAITING_CONFIRMATION" ? "AWAITING_CONFIRMATION" : "APPLIED",
+          replyText: pendingReply.replyText || pendingReply.reply || "Theek hai.",
+          action: pendingReply.action || null
+        });
+        await VoiceNote.updateOne({ _id: voiceNote._id }, { $set: { status: result.status, action: result.action ?? null } });
+        return result;
+      }
+    }
 
     const applied = await processAnalysis(
       normalizedJob.ownerId,
       { ...normalizedJob, voiceNoteId: voiceNote._id },
       { ...analysis, settings: owner.settings }
     );
+
     const result = resultSchema.parse({
       status: applied.status,
       replyText: applied.reply || "Samajh nahi aaya, dobara bolein",

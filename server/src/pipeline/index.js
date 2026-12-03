@@ -8,7 +8,7 @@ function jobError(message, code) {
   return error;
 }
 
-export async function analyze(job, knownContactNames = []) {
+export async function analyze(job, knownContactNames = [], settings = {}) {
   if (!job || typeof job !== "object") {
     throw jobError("A job object is required", "INVALID_JOB");
   }
@@ -27,7 +27,7 @@ export async function analyze(job, knownContactNames = []) {
     if (typeof job.audioPath !== "string" || job.audioPath.trim() === "") {
       throw jobError("Voice jobs must include an audioPath", "INVALID_JOB");
     }
-    const transcription = await transcribeAudio(job.audioPath);
+    const transcription = await transcribeAudio(job.audioPath, settings);
     transcript = transcription.text;
     sttConf = transcription.confidence;
     sttMs = transcription.ms;
@@ -35,7 +35,7 @@ export async function analyze(job, knownContactNames = []) {
     throw jobError(`Unsupported job kind: ${String(job.kind)}`, "INVALID_JOB");
   }
 
-  const parsed = await parseCommand(transcript, knownContactNames);
+  const parsed = await parseCommand(transcript, knownContactNames, settings.ollamaModel);
   return {
     transcript,
     sttConf,

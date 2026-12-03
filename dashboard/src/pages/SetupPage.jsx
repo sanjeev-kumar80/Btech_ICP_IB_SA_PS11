@@ -6,6 +6,7 @@ import { Link, Navigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useAuth } from '../auth/useAuth.js'
 import { Button } from '../components/ui/button.jsx'
+import { ThemeToggle } from '../components/ui/theme-toggle.jsx'
 
 const setupSchema = z.object({
   name: z.string().trim().min(2, 'Enter at least 2 characters').max(80),
@@ -35,6 +36,7 @@ function SetupPage() {
 
   return (
     <main className="grid min-h-screen bg-paper lg:grid-cols-[1fr_0.82fr]">
+      <ThemeToggle className="fixed right-4 top-4 z-20" />
       <section className="relative hidden overflow-hidden border-r border-line bg-[#f3eddf] p-12 lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div className="absolute -right-32 -top-32 size-[440px] rounded-full border border-[#e3d9c4]" />
         <a className="relative z-10 flex items-center gap-3 text-primary" href="/"><span className="grid size-10 place-items-center rounded-md bg-primary text-white"><BookOpen size={20} /></span><span className="text-lg font-extrabold">Munim AI</span></a>
