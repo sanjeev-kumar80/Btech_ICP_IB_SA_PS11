@@ -5,8 +5,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import authRoutes from "./routes/auth.js";
 import contactRoutes from "./routes/contacts.js";
-import pendingRoutes from "./routes/pending.js";
-import ledgerRoutes from "./routes/ledger.js";
+import ledgerRoutes from "./routes/ledger.routes.js";
 import { env } from "./config/env.js";
 
 const app = express();
@@ -30,7 +29,6 @@ app.get(["/", "/health", "/api/v1/health"], (req, res) => {
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/contacts", contactRoutes);
-app.use("/api/v1/pending", pendingRoutes);
 app.use("/api/v1", ledgerRoutes);
 
 app.use((req, res) => {
@@ -47,7 +45,10 @@ app.use((err, req, res, next) => {
   const code = err.code === "entity.parse.failed"
     ? "VALIDATION_ERROR"
     : err.code || (isValidationError ? "VALIDATION_ERROR" : "INTERNAL_ERROR");
-  if (process.env.NODE_ENV !== "test") console.error(err);
+  if (process.env.NODE_ENV !== "test") {
+    if (isValidationError) console.error(`Request validation failed: ${err.message}`);
+    else console.error(err);
+  }
   res.status(statusCode).json({
     success: false,
     error: {
