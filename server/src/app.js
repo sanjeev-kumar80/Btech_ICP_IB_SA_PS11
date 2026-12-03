@@ -23,21 +23,24 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.use("/api/v1", require("./routes/ledger.routes"));
+
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: `Route not found: ${req.originalUrl}`
+    error: { code: "NOT_FOUND", message: `Route not found: ${req.originalUrl}` }
   });
 });
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  if (res.headersSent) return next(err);
+  console.error(err.message);
 
   res.status(err.statusCode || 500).json({
     success: false,
-    message: err.message || "Internal Server Error"
+    error: { code: err.code || "INTERNAL_SERVER_ERROR", message: err.statusCode ? err.message : "Internal Server Error" }
   });
 });
 
