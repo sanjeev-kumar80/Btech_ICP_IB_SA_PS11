@@ -10,8 +10,8 @@ import pendingRoutes from "./routes/pending.js";
 import voiceRoutes from "./routes/voice.js";
 import settingsRoutes from "./routes/settings.js";
 import whatsappRoutes from "./routes/whatsapp.js";
+import reportsRoutes from "./routes/reports.js";
 import { env } from "./config/env.js";
-import { getStatus } from "./bot/wa.client.js";
 
 const app = express();
 
@@ -24,24 +24,11 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-app.get(["/", "/health", "/api/v1/health"], (req, res) => {
-  res.status(200).json({
-    success: true,
-    data: { status: "ok" },
-    message: "Munim AI API is running"
-  });
-});
-
-app.get("/api/v1/wa/status", (req, res) => {
-  res.status(200).json(getStatus());
-});
-
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    data: { status: "ok" },
-    message: "Munim AI API is running"
-  });
+app.get(["/", "/health", "/api/v1/health", "/api/health"], async (req, res, next) => {
+  try {
+    const { checkDependencies } = await import("./services/health.service.js");
+    res.json({ success: true, data: await checkDependencies(), message: "Munim AI service health" });
+  } catch (error) { next(error); }
 });
 
 app.use("/api/v1/auth", authRoutes);
@@ -50,6 +37,7 @@ app.use("/api/v1/pending", pendingRoutes);
 app.use("/api/v1/voice", voiceRoutes);
 app.use("/api/v1/settings", settingsRoutes);
 app.use("/api/v1/wa", whatsappRoutes);
+app.use("/api/v1/reports", reportsRoutes);
 app.use("/api/v1", ledgerRoutes);
 
 app.use((req, res) => {

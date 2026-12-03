@@ -6,6 +6,11 @@ const contactSchema = z.object({
   aliases: z.array(z.string().trim().min(1).max(80)).max(20).optional().default([]),
   phone: z.string().trim().max(40).optional().default("")
 });
+const updateContactSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  aliases: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+  phone: z.string().trim().max(40).optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, "At least one contact field is required");
 
 const listContactsSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -63,5 +68,25 @@ export const createContact = async (req, res) => {
       success: false,
       error: { code: "CONTACT_EXISTS", message: "A contact with this name already exists" }
     });
+  }
+};
+
+export const updateContact = async (req, res) => {
+  if (!/^[a-f\d]{24}$/i.test(req.params.id)) return res.status(400).json({ success: false, error: { code: "INVALID_ID", message: "Invalid contact id" } });
+  const input = updateContactSchema.parse(req.body);
+  const current = await Contact.findOne({ _id: req.params.id, ownerId: req.ownerId });
+  if (!current) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Contact not found" } });
+  const update = { ...input };
+  if (input.name) {
+    update.normalizedName = normalizeName(input.name);
+    const duplicate = await Contact.exists({ ownerId: req.ownerId, normalizedName: update.normalizedName, _id: { $ne: current._id } });
+    if (duplicate) return res.status(409).json({ success: false, error: { code: "CONTACT_EXISTS", message: "A contact with this name already exists" } });
+  }
+  try {
+    const contact = await Contact.findOneAndUpdate({ _id: current._id, ownerId: req.ownerId }, { $set: update }, { returnDocument: "after", runValidators: true });
+    return res.json({ success: true, data: contact, message: "Contact updated" });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, error: { code: "CONTACT_EXISTS", message: "A contact with this name already exists" } });
+    throw error;
   }
 };
