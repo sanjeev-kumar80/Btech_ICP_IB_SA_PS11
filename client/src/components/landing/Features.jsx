@@ -11,7 +11,7 @@ const features = [
 
 function Features() {
   return (
-    <section className="section-block features-section" id="features">
+    <section className="section-block features-section">
       <div className="section-heading">
         <p className="eyebrow">Built for dukaan ki rozmarra</p>
         <h2>All the details, kept in order.</h2>

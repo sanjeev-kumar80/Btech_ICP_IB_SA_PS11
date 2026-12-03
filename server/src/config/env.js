@@ -8,6 +8,7 @@ const envSchema = z.object({
   DASHBOARD_URL: z.string().url().default("http://localhost:5174"),
   CLIENT_URL: z.string().url().default("http://localhost:5175"),
   CORS_ORIGINS: z.string().default(""),
+  REDIS_URL: z.union([z.string().url(), z.literal("")]).default(""),
   MONGO_URI: z.string().min(1).default("mongodb://127.0.0.1:27017/munim-ai"),
   OLLAMA_URL: z.string().url().default("http://127.0.0.1:11434"),
   OLLAMA_MODEL: z.string().trim().default("qwen2.5:7b"),
