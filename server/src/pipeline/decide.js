@@ -3,14 +3,14 @@ function clamp01(value, fallback = 0) {
   return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : fallback;
 }
 
-function amountPaiseFromLlm(llm = {}) {
+export function amountPaiseFromLlm(llm = {}) {
   if (Number.isSafeInteger(llm.amountPaise)) return llm.amountPaise;
   if (Number.isFinite(Number(llm.amountRupees))) return Math.round(Number(llm.amountRupees) * 100);
   if (Number.isFinite(Number(llm.amount))) return Math.round(Number(llm.amount) * 100);
   return null;
 }
 
-function decide({ sttConf = 1, llm = {}, parserAmountPaise = null, match = {}, settings = {} }) {
+export function decide({ sttConf = 1, llm = {}, parserAmountPaise = null, match = {}, settings = {} }) {
   const stt = clamp01(sttConf, 1);
   const llmConf = clamp01(llm.confidence, 0);
   let checks = 1;
@@ -35,5 +35,3 @@ function decide({ sttConf = 1, llm = {}, parserAmountPaise = null, match = {}, s
   if (parserAmountPaise != null && llmAmountPaise != null && parserAmountPaise !== llmAmountPaise) reasons.push("AMOUNT_MISMATCH");
   return { sttConf: stt, llmConf, checks, final, needsConfirm: reasons.length > 0, reasons, ambiguous, llmAmountPaise, amountPaise };
 }
-
-module.exports = { decide, amountPaiseFromLlm };

@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const entrySchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "Owner", required: true, index: true },
   contactId: { type: mongoose.Schema.Types.ObjectId, ref: "Contact", required: true, index: true },
-  type: { type: String, enum: ["ADD_CREDIT", "PAYMENT_RECEIVED", "ADD_DEBIT", "PAYMENT_MADE", "REVERSAL"], required: true },
+  type: { type: String, enum: ["CREDIT", "DEBIT", "ADD_CREDIT", "PAYMENT_RECEIVED", "ADD_DEBIT", "PAYMENT_MADE", "REVERSAL"], required: true },
   amountPaise: { type: Number, required: true, min: 1 },
   direction: { type: Number, enum: [1, -1], required: true },
   note: { type: String, default: "" },

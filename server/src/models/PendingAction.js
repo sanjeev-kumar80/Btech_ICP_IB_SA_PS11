@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const pendingActionSchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
@@ -14,5 +14,4 @@ const pendingActionSchema = new mongoose.Schema({
 pendingActionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 pendingActionSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
 
-module.exports = mongoose.models.PendingAction || mongoose.model("PendingAction", pendingActionSchema);
-
+export default mongoose.models.PendingAction || mongoose.model("PendingAction", pendingActionSchema);

@@ -1,4 +1,5 @@
 import VoiceNote from "./models/VoiceNote.js";
+import PendingAction from "./models/PendingAction.js";
 
 const textAnalysis = (job) => {
   const text = job.text || "";
@@ -33,7 +34,27 @@ export const processJob = async (job) => {
     );
 
     const pipeline = await import("./pipeline/analyze.stub.js");
-    const ledger = await import("./pipeline/apply.stub.js");
+    const ledger = await import("./pipeline/apply.js");
+
+    if (job.kind === "TEXT" && /^(haan|ha|yes|1|2|nahi|nahin|no)$/i.test(job.text.trim())) {
+      const pendingAction = await PendingAction.exists({
+        ownerId: job.ownerId,
+        status: "PENDING",
+        expiresAt: { $gt: new Date() }
+      });
+      if (pendingAction) {
+        const result = await ledger.handlePendingReply(job.ownerId, job.text, {
+          job,
+          by: job.from
+        });
+        const replyText = result.replyText || result.reply || "Theek hai.";
+        await VoiceNote.updateOne({ _id: voiceNote._id }, {
+          $set: { transcript: job.text, status: result.status || "APPLIED" }
+        });
+        return { ...result, replyText };
+      }
+    }
+
     const analysis = job.kind === "VOICE"
       ? await pipeline.analyze(job)
       : textAnalysis(job);
@@ -51,11 +72,18 @@ export const processJob = async (job) => {
     });
 
     const result = await ledger.processAnalysis(job.ownerId, job, analysis);
-    await VoiceNote.updateOne({ _id: voiceNote._id }, { $set: { status: result.status === "APPLIED" ? "APPLIED" : "AWAITING_CONFIRMATION", action: result.action || null } });
-    return result;
+    await VoiceNote.updateOne({ _id: voiceNote._id }, {
+      $set: {
+        status: result.status === "APPLIED" ? "APPLIED" : "AWAITING_CONFIRMATION",
+        action: result.action || null
+      }
+    });
+    return { ...result, replyText: result.replyText || result.reply || "Theek hai." };
   } catch (error) {
     if (voiceNote) {
-      await VoiceNote.updateOne({ _id: voiceNote._id }, { $set: { status: "FAILED", error: error.message } });
+      await VoiceNote.updateOne({ _id: voiceNote._id }, {
+        $set: { status: "FAILED", error: error.message }
+      });
     }
     return { status: "FAILED", replyText: "Samajh nahi aaya, dobara bolein", action: null };
   }
