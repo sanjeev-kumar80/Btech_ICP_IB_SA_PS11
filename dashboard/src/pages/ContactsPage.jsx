@@ -8,6 +8,7 @@ import { EmptyState } from '../components/ui/empty-state.jsx'
 import { ErrorState } from '../components/ui/error-state.jsx'
 import { Skeleton } from '../components/ui/skeleton.jsx'
 import { BalanceChip } from '../components/ui/balance-chip.jsx'
+import { Link } from 'react-router-dom'
 import { createContact, fetchContacts } from '../services/dashboardData.js'
 
 function ContactsPage() {
@@ -59,7 +60,7 @@ function ContactsPage() {
   }
 
   const columns = [
-    { key: 'name', header: 'Customer', cell: (contact) => <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-full bg-[#edf1fa] text-xs font-bold text-primary">{contact.name?.slice(0, 1)?.toUpperCase()}</span><span className="font-semibold">{contact.name}</span></div> },
+    { key: 'name', header: 'Customer', cell: (contact) => <Link to={`/contacts/${contact._id}`} className="flex items-center gap-3 text-primary hover:underline"><span className="grid size-9 place-items-center rounded-full bg-[#edf1fa] text-xs font-bold">{contact.name?.slice(0, 1)?.toUpperCase()}</span><span className="font-semibold">{contact.name}</span></Link> },
     { key: 'phone', header: 'Phone number', cell: (contact) => contact.phone || <span className="text-muted">Not added</span> },
     { key: 'aliases', header: 'Aliases', cell: (contact) => contact.aliases?.length ? contact.aliases.join(', ') : <span className="text-muted">—</span> },
     { key: 'balance', header: 'Balance', cell: (contact) => <BalanceChip direction={(contact.balancePaise || 0) >= 0 ? 'lena' : 'dena'} paise={Math.abs(contact.balancePaise || 0)} /> },

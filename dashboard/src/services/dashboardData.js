@@ -58,7 +58,11 @@ export async function createEntry(contactId, entry) {
     if (contact) contact.balancePaise = (contact.balancePaise || 0) + direction * amountPaise
     return created
   }
-  const { data } = await api.post(`/contacts/${contactId}/entries`, entry)
+  const { data } = await api.post(`/contacts/${contactId}/entries`, {
+    type: entry.type,
+    amountPaise: Math.round(Number(entry.amountRupees) * 100),
+    note: entry.note || '',
+  })
   return data
 }
 
@@ -84,14 +88,25 @@ export async function fetchVoiceNotes(params = {}) {
   return data
 }
 
-export async function confirmPending(pendingId) {
+export async function confirmPending(pendingId, confirmation = {}) {
   if (USE_MOCK_DATA) {
     await wait()
     const index = mockPending.findIndex((item) => item._id === pendingId)
     if (index >= 0) mockPending.splice(index, 1)
     return { confirmed: true }
   }
-  const { data } = await api.post(`/pending/${pendingId}/confirm`)
+  const { data } = await api.post(`/pending/${pendingId}/confirm`, confirmation)
+  return data
+}
+
+export async function cancelPending(pendingId) {
+  if (USE_MOCK_DATA) {
+    await wait()
+    const index = mockPending.findIndex((item) => item._id === pendingId)
+    if (index >= 0) mockPending.splice(index, 1)
+    return { cancelled: true }
+  }
+  const { data } = await api.post(`/pending/${pendingId}/cancel`)
   return data
 }
 
@@ -102,6 +117,53 @@ export async function fetchWhatsAppStatus() {
   }
   const { data } = await api.get('/wa/status')
   return data
+}
+
+export async function connectWhatsApp() {
+  if (USE_MOCK_DATA) return fetchWhatsAppStatus()
+  const { data } = await api.post('/wa/connect')
+  return data
+}
+
+export async function logoutWhatsApp() {
+  if (USE_MOCK_DATA) return { state: 'DISCONNECTED', qr: null }
+  const { data } = await api.post('/wa/logout')
+  return data
+}
+
+export async function fetchHealth() {
+  if (USE_MOCK_DATA) return { database: 'ready', whatsapp: 'ready', ollama: 'ready', stt: 'ready' }
+  const { data } = await api.get('/health')
+  return data
+}
+
+export async function updateWhitelist(numbers) {
+  if (USE_MOCK_DATA) return { whitelist: numbers }
+  const { data } = await api.put('/wa/whitelist', { numbers })
+  return data
+}
+
+export async function fetchReports() {
+  if (USE_MOCK_DATA) return { aging: [], monthly: [] }
+  const { data } = await api.get('/reports')
+  return data
+}
+
+export async function downloadReportCsv() {
+  if (USE_MOCK_DATA) return null
+  const response = await api.get('/reports/export.csv', { responseType: 'blob' })
+  const url = URL.createObjectURL(response.data)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'munim-ledger.csv'
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+export async function fetchVoiceAudio(noteId) {
+  if (USE_MOCK_DATA) return null
+  const response = await api.get(`/voice/${noteId}/audio`, { responseType: 'blob' })
+  return URL.createObjectURL(response.data)
 }
 
 export async function fetchSettings() {

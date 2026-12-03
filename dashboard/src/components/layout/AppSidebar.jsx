@@ -1,9 +1,14 @@
-import { BookOpen, LayoutDashboard, Users } from 'lucide-react'
+import { AudioLines, BookOpen, ChartNoAxesCombined, LayoutDashboard, MessageCircle, Settings, Users, WalletCards } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const navigation = [
   { label: 'Overview', to: '/', icon: LayoutDashboard },
   { label: 'Contacts', to: '/contacts', icon: Users },
+  { label: 'WhatsApp connect', to: '/connect', icon: MessageCircle },
+  { label: 'Pending actions', to: '/pending', icon: WalletCards },
+  { label: 'Voice log', to: '/voice-log', icon: AudioLines },
+  { label: 'Reports', to: '/reports', icon: ChartNoAxesCombined },
+  { label: 'Settings', to: '/settings', icon: Settings },
 ]
 
 function AppSidebar({ mobile = false, onNavigate }) {
