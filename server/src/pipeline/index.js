@@ -8,7 +8,7 @@ function jobError(message, code) {
   return error;
 }
 
-export async function analyze(job, knownContactNames = []) {
+export async function analyze(job, knownContactNames = [], settings = {}) {
   if (!job || typeof job !== "object") {
     throw jobError("A job object is required", "INVALID_JOB");
   }
@@ -35,7 +35,7 @@ export async function analyze(job, knownContactNames = []) {
     throw jobError(`Unsupported job kind: ${String(job.kind)}`, "INVALID_JOB");
   }
 
-  const parsed = await parseCommand(transcript, knownContactNames);
+  const parsed = await parseCommand(transcript, knownContactNames, settings.ollamaModel);
   return {
     transcript,
     sttConf,

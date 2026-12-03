@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { env } from "../config/env.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -92,7 +93,7 @@ async function requestCompletion(messages, model, url) {
   }
 }
 
-export async function parseCommand(transcript, knownContactNames = []) {
+export async function parseCommand(transcript, knownContactNames = [], modelOverride) {
   if (typeof transcript !== "string") {
     throw new TypeError("transcript must be a string");
   }
@@ -101,12 +102,12 @@ export async function parseCommand(transcript, knownContactNames = []) {
     throw new TypeError("knownContactNames must be an array of strings");
   }
 
-  const model = process.env.OLLAMA_MODEL;
+  const model = modelOverride || env.OLLAMA_MODEL;
   if (!model) {
     throw makeError("OLLAMA_MODEL is required", "OLLAMA_CONFIG");
   }
 
-  const url = process.env.OLLAMA_URL || "http://localhost:11434";
+  const url = env.OLLAMA_URL;
   const startedAt = Date.now();
   const messages = [
     {

@@ -23,6 +23,14 @@ class TranscriptionResponse(BaseModel):
     ms: float
 
 
+@app.get("/health")
+def health() -> dict:
+    return {
+        "status": "ready" if _model is not None else "not_loaded",
+        "model": os.getenv("WHISPER_MODEL", "not_configured"),
+    }
+
+
 def _unavailable(message: str) -> HTTPException:
     return HTTPException(
         status_code=503,

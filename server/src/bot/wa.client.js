@@ -31,12 +31,7 @@ function createClient() {
             args: ["--no-sandbox", "--disable-setuid-sandbox"]
         }
     });
-    const ownerWhitelist = (process.env.WA_OWNER_WHITELIST || "")
-        .split(",")
-        .map((number) => number.trim())
-        .filter(Boolean);
-
-    registerMessageHandler(waClient, ownerWhitelist);
+    registerMessageHandler(waClient, []);
 
     waClient.on("qr", async (qr) => {
         try {
@@ -73,14 +68,18 @@ function createClient() {
 
         clearStatus();
         console.warn("WhatsApp disconnected:", reason);
-        scheduleReconnect(waClient);
+        scheduleReconnect(waClient, reason);
     });
 
     return waClient;
 }
 
-function scheduleReconnect(disconnectedClient) {
+function scheduleReconnect(disconnectedClient, reason) {
     if (!shouldReconnect || reconnectTimer) return;
+    if (/could not find chrome/i.test(String(reason?.message || reason || ""))) {
+        console.error("WhatsApp auto-reconnect paused: install the Puppeteer Chrome browser, then restart the server.");
+        return;
+    }
 
     reconnectTimer = setTimeout(async () => {
         reconnectTimer = null;
@@ -110,7 +109,7 @@ export function initializeWhatsApp() {
     initializationPromise = activeClient.initialize().catch((error) => {
         if (client === activeClient) {
             clearStatus();
-            scheduleReconnect(activeClient);
+            scheduleReconnect(activeClient, error);
         }
         throw error;
     }).finally(() => {

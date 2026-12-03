@@ -3,6 +3,7 @@ import { getMessageType, shouldProcess } from "./filters.js";
 import { hasVoiceNote } from "./dedupe.js";
 import { downloadVoice } from "./media.js";
 import { enqueueByOwner } from "./queue.js";
+import { enqueuePersistedJob, resumePendingJobs } from "./queue.js";
 import { processJob } from "../orchestrator.js";
 
 export const PROCESSING_ERROR_REPLY = "AI band hai, thodi der baad try karein";
@@ -34,6 +35,18 @@ async function findOwnerId(msg) {
 
     if (!owner) throw new Error(`No Munim owner is configured for WhatsApp number ${number}`);
     return String(owner._id);
+}
+
+async function findOwnerDocument(msg) {
+    const number = normalizeNumber(msg.author || (msg.fromMe && msg.to ? msg.to : msg.from));
+    if (!number) return null;
+    const variants = [number, `+${number}`];
+    return Owner.findOne({
+        $or: [
+            { waNumber: { $in: variants } },
+            { "whitelist.number": { $in: variants } }
+        ]
+    });
 }
 
 export async function createJob(msg, owner, dependencies = {}) {
@@ -81,13 +94,27 @@ export async function handleMessage(msg, owner, waClient, dependencies = {}) {
 
     let job;
     try {
-        job = await buildJob(msg, owner, dependencies);
+        let ownerId = dependencies.ownerId;
+        let allowedNumbers = owner;
+        if (dependencies.resolveOwner) {
+            const ownerDocument = await (dependencies.findOwnerDocument || findOwnerDocument)(msg);
+            if (!ownerDocument) return null;
+            ownerId = ownerDocument._id;
+            allowedNumbers = ownerDocument.whitelist.map((item) => item.number);
+        }
+        if (!shouldProcess(msg, allowedNumbers)) return null;
+        job = await buildJob(msg, allowedNumbers, { ...dependencies, ownerId });
     } catch (error) {
         logError("WhatsApp message could not be converted to a Job:", error);
         return null;
     }
 
     if (!job) return null;
+
+    const persistQueue = dependencies.persistQueue ?? true;
+    if (persistQueue && (await import("mongoose")).default.connection.readyState === 1) {
+        return enqueuePersistedJob(job, waClient, { runJob, enqueue });
+    }
 
     try {
         return await enqueue(job.ownerId || job.from || job.chatId, async () => {
@@ -113,9 +140,19 @@ export async function handleMessage(msg, owner, waClient, dependencies = {}) {
 }
 
 export function registerMessageHandler(waClient, owner, dependencies = {}) {
-    waClient.on("message", (msg) => {
-        handleMessage(msg, owner, waClient, dependencies).catch((error) => {
+    const onMessage = (msg) => {
+        handleMessage(msg, owner, waClient, { ...dependencies, resolveOwner: true }).catch((error) => {
             (dependencies.logError || console.error)("WhatsApp message handler failed:", error);
         });
-    });
+    };
+    waClient.on("message", onMessage);
+    waClient.on("message_create", (msg) => { if (msg.fromMe) onMessage(msg); });
+    const resume = () => {
+        resumePendingJobs(waClient, dependencies.processJob || processJob).catch((error) => {
+            (dependencies.logError || console.error)("Persistent WhatsApp queue could not be resumed:", error);
+        });
+    };
+    waClient.on("ready", resume);
+    const retryTimer = setInterval(resume, 15000);
+    retryTimer.unref?.();
 }
