@@ -27,7 +27,7 @@ export async function analyze(job, knownContactNames = [], settings = {}) {
     if (typeof job.audioPath !== "string" || job.audioPath.trim() === "") {
       throw jobError("Voice jobs must include an audioPath", "INVALID_JOB");
     }
-    const transcription = await transcribeAudio(job.audioPath);
+    const transcription = await transcribeAudio(job.audioPath, settings);
     transcript = transcription.text;
     sttConf = transcription.confidence;
     sttMs = transcription.ms;

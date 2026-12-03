@@ -8,7 +8,7 @@ function sttError(message, code, cause) {
   return error;
 }
 
-export async function transcribeAudio(audioPath) {
+export async function transcribeAudio(audioPath, settings = {}) {
   const endpoint = env.STT_URL;
 
   const converted = await convertToWav(audioPath);
@@ -16,6 +16,8 @@ export async function transcribeAudio(audioPath) {
     const audio = await fs.readFile(converted.wavPath);
     const form = new FormData();
     form.append("file", new Blob([audio], { type: "audio/wav" }), "audio.wav");
+    if (settings.whisperModel) form.append("model", settings.whisperModel);
+    if (settings.whisperLanguage && settings.whisperLanguage !== "auto") form.append("language", settings.whisperLanguage);
 
     let response;
     try {

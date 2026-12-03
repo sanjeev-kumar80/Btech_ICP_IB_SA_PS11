@@ -5,6 +5,9 @@ const settingsSchema = z.object({
   bigAmountPaise: z.number().int().positive().safe().optional(),
   replyLanguage: z.enum(["hinglish", "hindi", "english"]).optional(),
   replyStyle: z.enum(["concise", "friendly"]).optional(),
+  ollamaModel: z.string().trim().max(100).optional(),
+  whisperModel: z.string().trim().max(100).optional(),
+  whisperLanguage: z.enum(["auto", "hi", "en"]).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "At least one setting is required");
 
 export function getSettings(req, res) {

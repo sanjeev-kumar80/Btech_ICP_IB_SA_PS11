@@ -8,12 +8,13 @@ import time
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 app = FastAPI(title="Khata STT Service")
 logger = logging.getLogger(__name__)
 _model = None
+_active_model_name = None
 _model_lock = Lock()
 
 
@@ -28,6 +29,7 @@ def health() -> dict:
     return {
         "status": "ready" if _model is not None else "not_loaded",
         "model": os.getenv("WHISPER_MODEL", "not_configured"),
+        "active_model": _active_model_name,
     }
 
 
@@ -38,16 +40,19 @@ def _unavailable(message: str) -> HTTPException:
     )
 
 
-def _get_model():
-    global _model
+def _get_model(model_override: str | None = None):
+    global _model, _active_model_name
 
     with _model_lock:
         if _model is not None:
             return _model
 
-        model_name = os.getenv("WHISPER_MODEL")
+        model_name = model_override or os.getenv("WHISPER_MODEL")
         if not model_name:
             raise _unavailable("WHISPER_MODEL is not configured")
+
+        if _model is not None and model_name == _active_model_name:
+            return _model
 
         try:
             whisper_model = importlib.import_module("faster_whisper").WhisperModel
@@ -56,6 +61,7 @@ def _get_model():
                 device=os.getenv("WHISPER_DEVICE", "cpu"),
                 compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "int8"),
             )
+            _active_model_name = model_name
         except Exception as error:
             logger.exception("Unable to initialize faster-whisper model")
             raise _unavailable("faster-whisper model could not be initialized") from error
@@ -64,7 +70,11 @@ def _get_model():
 
 
 @app.post("/transcribe", response_model=TranscriptionResponse)
-def transcribe(file: UploadFile = File(...)) -> TranscriptionResponse:
+def transcribe(
+    file: UploadFile = File(...),
+    model_name: str | None = Form(default=None, alias="model"),
+    language: str | None = Form(default=None),
+) -> TranscriptionResponse:
     audio = file.file.read()
     if len(audio) < 12 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
         raise HTTPException(
@@ -72,7 +82,7 @@ def transcribe(file: UploadFile = File(...)) -> TranscriptionResponse:
             detail={"code": "INVALID_AUDIO", "message": "Upload a valid WAV file"},
         )
 
-    model = _get_model()
+    model = _get_model(model_name)
     temp_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_file:
@@ -80,7 +90,7 @@ def transcribe(file: UploadFile = File(...)) -> TranscriptionResponse:
             temp_path = Path(temp_file.name)
 
         started = time.perf_counter()
-        segments, _ = model.transcribe(str(temp_path), language="hi")
+        segments, _ = model.transcribe(str(temp_path), language=language or None)
         segments = list(segments)
         elapsed_ms = (time.perf_counter() - started) * 1000
 
