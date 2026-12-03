@@ -127,6 +127,14 @@ export function getStatus() {
     };
 }
 
+export async function sendTextMessage(phoneNumber, text) {
+    if (state !== "CONNECTED" || !client) throw new Error("WhatsApp is not connected");
+    const number = String(phoneNumber || "").replace(/\D/g, "");
+    if (number.length < 8 || number.length > 20) throw new Error("A valid WhatsApp phone number is required");
+    if (typeof text !== "string" || !text.trim() || text.length > 1000) throw new Error("A valid WhatsApp message is required");
+    return client.sendMessage(`${number}@c.us`, text.trim());
+}
+
 export async function logout() {
     shouldReconnect = false;
     clearTimeout(reconnectTimer);

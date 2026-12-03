@@ -11,6 +11,7 @@ import voiceRoutes from "./routes/voice.js";
 import settingsRoutes from "./routes/settings.js";
 import whatsappRoutes from "./routes/whatsapp.js";
 import reportsRoutes from "./routes/reports.js";
+import remindersRoutes from "./routes/reminders.js";
 import { env } from "./config/env.js";
 
 const app = express();
@@ -27,7 +28,8 @@ app.use(cookieParser());
 app.get(["/", "/health", "/api/v1/health", "/api/health"], async (req, res, next) => {
   try {
     const { checkDependencies } = await import("./services/health.service.js");
-    res.json({ success: true, data: await checkDependencies(), message: "Munim AI service health" });
+    const ollamaModel = typeof req.query.ollamaModel === "string" && req.query.ollamaModel.length <= 100 ? req.query.ollamaModel || undefined : undefined;
+    res.json({ success: true, data: await checkDependencies({ ollamaModel }), message: "Munim AI service health" });
   } catch (error) { next(error); }
 });
 
@@ -38,6 +40,7 @@ app.use("/api/v1/voice", voiceRoutes);
 app.use("/api/v1/settings", settingsRoutes);
 app.use("/api/v1/wa", whatsappRoutes);
 app.use("/api/v1/reports", reportsRoutes);
+app.use("/api/v1/reminders", remindersRoutes);
 app.use("/api/v1", ledgerRoutes);
 
 app.use((req, res) => {

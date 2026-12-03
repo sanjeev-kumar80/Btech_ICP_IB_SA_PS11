@@ -6,6 +6,7 @@ import VoiceNote from "../models/VoiceNote.js";
 import * as ledger from "../services/ledger.service.js";
 import { normalizeName, rankContacts } from "./nameMatch.js";
 import { decide, amountPaiseFromLlm } from "./decide.js";
+import { sendReminder } from "../services/reminders.service.js";
 
 const INTENT_TYPES = Object.freeze({ ADD_CREDIT: "CREDIT", PAYMENT_MADE: "PAYMENT_MADE", PAYMENT_RECEIVED: "PAYMENT_RECEIVED", ADD_DEBIT: "DEBIT" });
 
@@ -56,7 +57,12 @@ async function executeProposal(ownerId, job, proposal) {
     return { status: "APPLIED", entry: undone.entry, reply: `✓ ${contact?.name || "Contact"} ki last entry reverse kar di. ${balancePhrase(contact?.name || "Contact", undone.balancePaise)}.` };
   }
 
-  const contact = proposal.contactId ? await Contact.findOne({ _id: proposal.contactId, ownerId }) : null;
+  const contact = proposal.contactId ? await Contact.findOne({ _id: proposal.contactId, ownerId, isActive: true, mergedIntoId: null }) : null;
+  if (proposal.intent === "SEND_REMINDER") {
+    if (!contact) return { status: "AWAITING_CONFIRMATION", reply: "Kis customer ko payment reminder bhejna hai? Naam batayein." };
+    const reminder = await sendReminder(ownerId, contact._id);
+    return { status: "APPLIED", contact, reminder, reply: `${contact.name} ko ${formatMoney(reminder.balancePaise)} ka payment reminder WhatsApp par bhej diya.` };
+  }
   if (proposal.intent === "QUERY_BALANCE") {
     if (!contact) return { status: "APPLIED", reply: "Kis contact ka balance dekhna hai? Naam batayein." };
     const balance = await ledger.getBalance(contact._id, ownerId);
@@ -106,6 +112,10 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
   };
   const settings = analysis.settings || {};
   const decision = decide({ sttConf: analysis.sttConf ?? analysis.confidence?.stt ?? 1, llm, parserAmountPaise, match, settings });
+  if (job.requiresApproval && (INTENT_TYPES[llm.intent] || ["UNDO_LAST", "UNDO_ENTRY"].includes(llm.intent))) {
+    decision.needsConfirm = true;
+    decision.reasons.push("STAFF_APPROVAL");
+  }
   const amountPaise = parserAmountPaise ?? amountPaiseFromLlm(llm);
   let selected = null;
   if (candidateMatches.length && candidateMatches[0].score >= 0.85 && !match.ambiguous) selected = candidateMatches[0].contact;
@@ -125,7 +135,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
 
     const intent = llm.intent || "UNKNOWN";
     let proposal = {
-      intent, contactId: selected?._id || null, name, amountPaise,
+      intent, contactId: selected?._id || null, name, amountPaise, requiresApproval: job.requiresApproval === true,
       note: llm.note || "", source: job.kind === "TEXT" ? "TEXT" : "VOICE", by: job.from || "owner",
     };
     if (options.proposal) proposal = { ...proposal, ...options.proposal };
@@ -136,7 +146,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
     }
 
-    if (INTENT_TYPES[intent] && !proposal.contactId && !name) {
+    if ((INTENT_TYPES[intent] || intent === "SEND_REMINDER") && !proposal.contactId && !name) {
       const pending = await createPending(ownerId, job, { ...proposal, missing: "contact" }, [], "Kis contact ka hisaab update karna hai? Naam batayein.");
       voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: "AWAITING_CONFIRMATION", action: { type: "CLARIFY_CONTACT", pendingActionId: pending._id, reply: pending.prompt } });
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: pending.prompt };
@@ -200,11 +210,11 @@ async function confirmPendingAction(ownerIdValue, pendingId, metadata = {}) {
     if (pending.options.length && !pending.options.some((option) => String(option.contactId) === String(proposal.contactId))) {
       throw new ledger.LedgerError("Choose one of the suggested contacts", 400, "CONTACT_SELECTION_REQUIRED");
     }
-    if (proposal.missing === "contact" && !proposal.contactId) {
+    if ((proposal.missing === "contact" || proposal.intent === "SEND_REMINDER") && !proposal.contactId) {
       throw new ledger.LedgerError("Choose a contact before confirming", 400, "CONTACT_SELECTION_REQUIRED");
     }
     if (proposal.contactId) {
-      const selectedContact = await Contact.findOne({ _id: proposal.contactId, ownerId }).select("_id");
+      const selectedContact = await Contact.findOne({ _id: proposal.contactId, ownerId, isActive: true, mergedIntoId: null }).select("_id");
       if (!selectedContact) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
     }
     if (proposal.missing) delete proposal.missing;
@@ -254,6 +264,9 @@ async function handlePendingReply(ownerIdValue, text, context = {}) {
     pending.status = "EXPIRED";
     await pending.save();
     return context.analysis ? processAnalysis(ownerId, context.job || { kind: "TEXT", transcript: text }, context.analysis) : { status: "EXPIRED", reply: "Pehla confirmation expire ho gaya. Naya command bhejein." };
+  }
+  if (pending.proposal.requiresApproval && context.job?.requiresApproval) {
+    return { status: "AWAITING_CONFIRMATION", reply: "Owner dashboard se approval ka wait ho raha hai." };
   }
   const answer = String(text).trim().toLocaleLowerCase("en-IN");
   if (["nahi", "nahin", "no", "cancel"].includes(answer)) {
