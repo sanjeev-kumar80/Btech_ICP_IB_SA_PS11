@@ -13,5 +13,6 @@ const pendingActionSchema = new mongoose.Schema({
 
 pendingActionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 pendingActionSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
+pendingActionSchema.index({ ownerId: 1, status: 1, expiresAt: 1, createdAt: -1, _id: -1 });
 
 export default mongoose.models.PendingAction || mongoose.model("PendingAction", pendingActionSchema);
