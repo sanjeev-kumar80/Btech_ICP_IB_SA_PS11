@@ -51,7 +51,7 @@ async function executeProposal(ownerId, job, proposal) {
       if (!latest) return { status: "APPLIED", reply: "Undo karne ke liye koi entry nahi mili." };
       entryId = latest._id;
     }
-    const undone = await ledger.undoEntry(entryId, ownerId, { source: job.kind === "TEXT" ? "TEXT" : "VOICE", by: job.from || "owner", voiceNoteId: job.waMessageId || job.messageId });
+    const undone = await ledger.undoEntry(entryId, ownerId, { source: job.kind === "TEXT" ? "TEXT" : "VOICE", by: job.from || "owner", voiceNoteId: job.voiceNoteId || job.waMessageId || job.messageId });
     const contact = await Contact.findOne({ _id: undone.original.contactId, ownerId });
     return { status: "APPLIED", entry: undone.entry, reply: `✓ ${contact?.name || "Contact"} ki last entry reverse kar di. ${balancePhrase(contact?.name || "Contact", undone.balancePaise)}.` };
   }
@@ -76,7 +76,7 @@ async function executeProposal(ownerId, job, proposal) {
   const entry = await ledger.addEntry({
     ownerId, contactId: contact._id, type: entryType, amountPaise: proposal.amountPaise,
     note: proposal.note || "", source: proposal.source || (job.kind === "TEXT" ? "TEXT" : "VOICE"),
-    by: proposal.by || job.from || "owner", voiceNoteId: job.waMessageId || job.messageId || null,
+    by: proposal.by || job.from || "owner", voiceNoteId: job.voiceNoteId || job.waMessageId || job.messageId || null,
   });
   const balancePaise = await ledger.getBalance(contact._id, ownerId);
   return { status: "APPLIED", entry, contact, balancePaise, reply: `✓ ${contact.name} ke khaate mein ${formatMoney(proposal.amountPaise)} ${entryType === "CREDIT" ? "udhaar chadha diya" : entryType === "PAYMENT_RECEIVED" ? "jama kar diye" : entryType === "DEBIT" ? "udhaar likh diya" : "aapne ada kar diye"}${proposal.note ? ` (${proposal.note})` : ""}. ${balancePhrase(contact.name, balancePaise)}.` };
@@ -171,7 +171,7 @@ async function processAnalysis(ownerIdValue, job = {}, analysis = {}, options = 
       return { status: "AWAITING_CONFIRMATION", pendingAction: pending, decision, voiceNote, reply: prompt };
     }
 
-    const result = await executeProposal(ownerId, job, proposal);
+    const result = await executeProposal(ownerId, { ...job, voiceNoteId: voiceNote._id }, proposal);
     voiceNote = await saveVoiceNote(ownerId, job, { ...voiceBase, status: result.status === "APPLIED" ? "APPLIED" : "AWAITING_CONFIRMATION", action: { type: intent, entryId: result.entry?._id, contactId: result.contact?._id, reply: result.reply } });
     return { ...result, decision, voiceNote };
   } catch (error) {
@@ -207,7 +207,13 @@ async function confirmPendingAction(ownerIdValue, pendingId, metadata = {}) {
       );
       proposal.contactId = contact._id;
     }
-    const result = await executeProposal(ownerId, { ...voiceNote?.toObject(), ...metadata, waMessageId: pending.voiceNoteId, kind: proposal.source }, proposal);
+    const result = await executeProposal(ownerId, {
+      ...voiceNote?.toObject(),
+      ...metadata,
+      waMessageId: pending.voiceNoteId,
+      voiceNoteId: voiceNote?._id,
+      kind: proposal.source
+    }, proposal);
     pending.status = "CONFIRMED";
     pending.result = { status: result.status, reply: result.reply, entryId: result.entry?._id };
     await pending.save();
