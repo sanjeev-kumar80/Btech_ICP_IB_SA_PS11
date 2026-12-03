@@ -49,10 +49,12 @@ async function listEntries(req, res) {
   if (invalidId(req.params.id)) throw new ledger.LedgerError("Invalid contact id");
   const contact = await Contact.findOne({ _id: req.params.id, ownerId }).select("_id");
   if (!contact) throw new ledger.LedgerError("Contact not found", 404, "CONTACT_NOT_FOUND");
+  const mergedContacts = await Contact.find({ ownerId, mergedIntoId: contact._id }).select("_id").lean();
+  const contactIds = [contact._id, ...mergedContacts.map((item) => item._id)];
   const { page, limit, skip } = paging;
   const [items, total, balancePaise] = await Promise.all([
-    Entry.find({ ownerId, contactId: contact._id }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).lean(),
-    Entry.countDocuments({ ownerId, contactId: contact._id }),
+    Entry.find({ ownerId, contactId: { $in: contactIds } }).sort({ date: -1, _id: -1 }).skip(skip).limit(limit).lean(),
+    Entry.countDocuments({ ownerId, contactId: { $in: contactIds } }),
     ledger.getBalance(contact._id, ownerId),
   ]);
   return res.json({ success: true, data: { items, balancePaise, page, limit, total, totalPages: Math.ceil(total / limit) } });
