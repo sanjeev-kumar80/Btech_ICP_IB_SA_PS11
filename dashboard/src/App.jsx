@@ -14,6 +14,8 @@ const VoiceLogPage = lazy(() => import('./pages/VoiceLogPage.jsx'))
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
 const SetupPage = lazy(() => import('./pages/SetupPage.jsx'))
 const SetupWizardPage = lazy(() => import('./pages/SetupWizardPage.jsx'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'))
+const FeedbackPage = lazy(() => import('./pages/FeedbackPage.jsx'))
 
 function App() {
   return (
@@ -33,6 +35,8 @@ function App() {
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="setup-wizard" element={<SetupWizardPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="feedback" element={<FeedbackPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

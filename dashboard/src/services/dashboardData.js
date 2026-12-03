@@ -1,5 +1,5 @@
 import api from './api.js'
-import { mockContacts, mockEntries, mockPending, mockSettings, mockVoiceNotes, mockWhatsAppStatus, USE_MOCK_DATA } from './mockData.js'
+import { mockContacts, mockEntries, mockOwner, mockPending, mockSettings, mockVoiceNotes, mockWhatsAppStatus, USE_MOCK_DATA } from './mockData.js'
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 350))
 
@@ -84,12 +84,13 @@ export async function sendReminder(contactId) {
   return data
 }
 
-export async function fetchPending() {
+export async function fetchPending({ page = 1, limit = 20 } = {}) {
   if (USE_MOCK_DATA) {
     await wait()
-    return { items: mockPending, total: mockPending.length }
+    const start = (page - 1) * limit
+    return { items: mockPending.slice(start, start + limit), page, limit, total: mockPending.length, totalPages: Math.ceil(mockPending.length / limit) }
   }
-  const { data } = await api.get('/pending')
+  const { data } = await api.get('/pending', { params: { page, limit } })
   return data
 }
 
@@ -269,5 +270,38 @@ export async function updateSettings(settings) {
     return { ...mockSettings }
   }
   const { data } = await api.patch('/settings', settings)
+  return data
+}
+
+export async function fetchProfile() {
+  if (USE_MOCK_DATA) return { ...mockOwner, businessName: 'Munim Demo Store', businessType: 'Retail' }
+  const { data } = await api.get('/auth/me')
+  return data
+}
+
+export async function updateProfile(profile) {
+  if (USE_MOCK_DATA) {
+    Object.assign(mockOwner, profile)
+    return { ...mockOwner }
+  }
+  const { data } = await api.patch('/auth/me', profile)
+  return data
+}
+
+export async function changeOwnerPassword(passwords) {
+  if (USE_MOCK_DATA) return { accessToken: 'munim-mock-access-token', owner: { ...mockOwner } }
+  const { data } = await api.patch('/auth/me/password', passwords)
+  return data
+}
+
+export async function fetchFeedback({ page = 1, limit = 20, status } = {}) {
+  if (USE_MOCK_DATA) return { items: [], page, limit, total: 0, totalPages: 0 }
+  const { data } = await api.get('/feedback', { params: { page, limit, ...(status ? { status } : {}) } })
+  return data
+}
+
+export async function updateFeedbackStatus(id, status) {
+  if (USE_MOCK_DATA) return { _id: id, status }
+  const { data } = await api.patch(`/feedback/${id}`, { status })
   return data
 }

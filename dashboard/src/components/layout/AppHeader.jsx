@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Menu, X } from 'lucide-react'
 import { useAuth } from '../../auth/useAuth.js'
 import { ThemeToggle } from '../ui/theme-toggle.jsx'
+import { Link } from 'react-router-dom'
 import { fetchHealth, fetchSettings, fetchWhatsAppStatus } from '../../services/dashboardData.js'
 
 function AppHeader({ menuOpen, onMenuToggle }) {
@@ -35,8 +36,10 @@ function AppHeader({ menuOpen, onMenuToggle }) {
         <div className="hidden sm:block"><p className="text-xs font-semibold text-muted">Munim AI</p><p className="text-sm font-bold text-ink">Owner dashboard</p></div>
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
-        <div className="hidden text-right sm:block"><p className="text-sm font-bold text-ink">{owner?.name || 'Shop Owner'}</p><p className="text-[10px] text-muted">Owner account</p></div>
-        <span className="grid size-9 place-items-center rounded-full bg-primary-solid text-xs font-bold text-white" aria-label={owner?.name || 'Owner'}>{initials}</span>
+        <Link to="/profile" className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-surface-muted" aria-label="Open owner profile">
+          <div className="hidden text-right sm:block"><p className="text-sm font-bold text-ink">{owner?.name || 'Shop Owner'}</p><p className="text-[10px] text-muted">Owner account · Profile</p></div>
+          <span className="grid size-9 place-items-center rounded-full bg-primary-solid text-xs font-bold text-white" aria-hidden="true">{initials}</span>
+        </Link>
         <ThemeToggle className="size-9 rounded-md" />
         <button type="button" onClick={logout} className="h-9 rounded-md border border-line bg-surface px-3 text-xs font-bold text-muted hover:bg-surface-muted hover:text-ink">Sign out</button>
       </div>
