@@ -13,7 +13,7 @@ The server pipeline and feature code are organized under `server/src/{bot,config
 
 Requirements: Node.js 20.19+ (or 22.12+), Python 3.10+, MongoDB, Ollama, and FFmpeg/FFprobe on PATH. WhatsApp pairing needs a phone with WhatsApp. AI and speech recognition run locally; the app does not include or need a cloud AI API key.
 
-1. Copy `server/.env.example` to `server/.env`, then set a long random `JWT_SECRET` and your local service URLs if they differ from the defaults. Keep `.env` private.
+1. Copy `server/.env.example` to `server/.env`, then set a long random `AUTH_JWT_SECRET` and your local service URLs if they differ from the defaults. Keep `.env` private.
 2. Install and start the API:
 
    ```powershell
@@ -22,10 +22,10 @@ Requirements: Node.js 20.19+ (or 22.12+), Python 3.10+, MongoDB, Ollama, and FFm
    npm run dev
    ```
 
-3. Start Ollama, then download the model named by `OLLAMA_MODEL` (default `qwen2.5:3b`):
+3. Start Ollama, then download the model named by `OLLAMA_MODEL` (default `qwen2.5:7b`):
 
    ```powershell
-   ollama pull qwen2.5:3b
+   ollama pull qwen2.5:7b
    ```
 
 4. Set up the local speech service in another terminal:
