@@ -54,6 +54,7 @@ describe("createJob", () => {
             waMessageId: "message-id",
             chatId: "15551234567@c.us",
             from: "15551234567@c.us",
+            requiresApproval: false,
             audioPath: "/server/storage/audio/message.ogg"
         });
         expect(downloadVoice).toHaveBeenCalledWith(msg, "message-id");
@@ -73,6 +74,7 @@ describe("createJob", () => {
             waMessageId: "text-id",
             chatId: "15551234567@c.us",
             from: "15551234567@c.us",
+            requiresApproval: false,
             text: "hello"
         });
         expect(hasVoiceNote).not.toHaveBeenCalled();
@@ -97,6 +99,7 @@ describe("createJob", () => {
             waMessageId: "confirmation-id",
             chatId: "15551234567@c.us",
             from: "15551234567@c.us",
+            requiresApproval: false,
             text: "haan"
         });
         expect(waClient.sendMessage).toHaveBeenCalledExactlyOnceWith(

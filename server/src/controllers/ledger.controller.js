@@ -102,7 +102,9 @@ async function confirmPending(req, res) {
   if (invalidId(req.params.id)) throw new ledger.LedgerError("Invalid pending action id");
   const schema = z.object({
     contactId: z.string().refine(mongoose.isValidObjectId).optional(),
-    amountPaise: z.number().int().positive().safe().optional()
+    amountPaise: z.number().int().positive().safe().optional(),
+    name: z.string().trim().min(1).max(80).optional(),
+    phone: z.string().trim().max(40).optional()
   }).strict();
   const parsed = schema.safeParse(req.body || {});
   if (!parsed.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid confirmation", details: parsed.error.issues } });

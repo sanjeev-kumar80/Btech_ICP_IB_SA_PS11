@@ -15,7 +15,9 @@ const intents = [
   "QUERY_BALANCE",
   "LIST_DUES",
   "ADD_CONTACT",
+  "UPDATE_CONTACT",
   "UNDO_LAST",
+  "SEND_REMINDER",
   "UNKNOWN"
 ];
 
@@ -102,7 +104,9 @@ export const processJob = async (job, ownerId = job?.ownerId) => {
       });
     const simplePendingReply = normalizedJob.kind === "TEXT" && (
       /^(haan|ha|yes|theek hai|ok|1|2|nahi|nahin|no|cancel)$/i.test(normalizedJob.text.trim()) ||
-      (pendingAction?.proposal?.missing === "amount" && /^(?:₹|rs\.?\s*)?[0-9][0-9,]*(?:\.[0-9]{1,2})?$/i.test(normalizedJob.text.trim()))
+      (pendingAction?.proposal?.missing === "amount" && /^(?:₹|rs\.?\s*)?[0-9][0-9,]*(?:\.[0-9]{1,2})?$/i.test(normalizedJob.text.trim())) ||
+      (pendingAction?.proposal?.missing === "phone" && /^\+?[0-9 ()-]{7,20}$/.test(normalizedJob.text.trim())) ||
+      (pendingAction?.proposal?.missing === "name" && normalizedJob.text.trim().length <= 80)
     );
     if (pendingAction && simplePendingReply) {
       const reply = await handlePendingReply(normalizedJob.ownerId, normalizedJob.text, { job: normalizedJob, by: normalizedJob.from });
