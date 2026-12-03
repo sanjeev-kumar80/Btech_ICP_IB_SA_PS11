@@ -6,6 +6,7 @@ import ChatDemo from '../components/landing/ChatDemo.jsx'
 import Trust from '../components/landing/Trust.jsx'
 import TechStack from '../components/landing/TechStack.jsx'
 import CTA from '../components/landing/CTA.jsx'
+import FeedbackSection from '../components/landing/FeedbackSection.jsx'
 import Footer from '../components/landing/Footer.jsx'
 import './landing.css'
 
@@ -45,6 +46,7 @@ function Landing() {
         <ChatDemo />
         <Trust />
         <TechStack />
+        <FeedbackSection />
         <CTA />
       </main>
       <Footer />
