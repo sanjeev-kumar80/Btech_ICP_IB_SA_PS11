@@ -1,4 +1,4 @@
-import { AudioLines, BookOpen, ChartNoAxesCombined, LayoutDashboard, MessageCircle, Settings, Users, WalletCards } from 'lucide-react'
+import { AudioLines, BookOpen, ChartNoAxesCombined, LayoutDashboard, MessageCircle, Settings, Users, WalletCards, WandSparkles } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 const navigation = [
@@ -9,14 +9,15 @@ const navigation = [
   { label: 'Voice log', to: '/voice-log', icon: AudioLines },
   { label: 'Reports', to: '/reports', icon: ChartNoAxesCombined },
   { label: 'Settings', to: '/settings', icon: Settings },
+  { label: 'Setup wizard', to: '/setup-wizard', icon: WandSparkles },
 ]
 
 function AppSidebar({ mobile = false, onNavigate }) {
   return (
-    <aside className={`${mobile ? 'flex' : 'hidden'} h-full w-62 flex-col border-r border-line bg-[#faf8f1] lg:flex`}>
+    <aside className={`${mobile ? 'flex' : 'hidden'} h-full w-62 flex-col border-r border-line bg-sidebar lg:flex`}>
       <div className="flex h-16 items-center border-b border-line px-5">
         <NavLink to="/" className="flex items-center gap-3 text-primary" onClick={onNavigate}>
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-white"><BookOpen size={18} aria-hidden="true" /></span>
+          <span className="grid size-9 place-items-center rounded-lg bg-primary-solid text-white"><BookOpen size={18} aria-hidden="true" /></span>
           <span><b className="block text-base leading-none">Munim AI</b><small className="mt-1 block text-[10px] font-semibold text-muted">Voice-Note Khata</small></span>
         </NavLink>
       </div>
@@ -27,7 +28,7 @@ function AppSidebar({ mobile = false, onNavigate }) {
             to={to}
             end={to === '/'}
             onClick={onNavigate}
-            className={({ isActive }) => `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors ${isActive ? 'bg-[#e9edf7] text-primary' : 'text-muted hover:bg-white hover:text-ink'}`}
+            className={({ isActive }) => `flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors ${isActive ? 'bg-primary-soft text-primary' : 'text-muted hover:bg-surface hover:text-ink'}`}
           >
             <Icon size={17} aria-hidden="true" />{label}
           </NavLink>
