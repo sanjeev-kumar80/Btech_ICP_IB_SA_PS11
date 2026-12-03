@@ -47,7 +47,10 @@ app.use((err, req, res, next) => {
   const code = err.code === "entity.parse.failed"
     ? "VALIDATION_ERROR"
     : err.code || (isValidationError ? "VALIDATION_ERROR" : "INTERNAL_ERROR");
-  if (process.env.NODE_ENV !== "test") console.error(err);
+  if (process.env.NODE_ENV !== "test") {
+    if (isValidationError) console.error(`Request validation failed: ${err.message}`);
+    else console.error(err);
+  }
   res.status(statusCode).json({
     success: false,
     error: {

@@ -3,8 +3,14 @@ import Contact from "../models/Contact.js";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  aliases: z.array(z.string().trim().min(1)).optional().default([]),
-  phone: z.string().trim().optional().default("")
+  aliases: z.array(z.string().trim().min(1).max(80)).max(20).optional().default([]),
+  phone: z.string().trim().max(40).optional().default("")
+});
+
+const listContactsSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().max(100).default("")
 });
 
 const normalizeName = (value) => value
@@ -15,9 +21,7 @@ const normalizeName = (value) => value
   .trim();
 
 export const listContacts = async (req, res) => {
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
-  const search = String(req.query.search || "").trim();
+  const { page, limit, search } = listContactsSchema.parse(req.query);
   const filter = { ownerId: req.ownerId };
   if (search) {
     const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -44,12 +48,20 @@ export const createContact = async (req, res) => {
       error: { code: "CONTACT_EXISTS", message: "A contact with this name already exists" }
     });
   }
-  const contact = await Contact.create({
-    ownerId: req.ownerId,
-    name: input.name,
-    aliases: input.aliases,
-    phone: input.phone,
-    normalizedName
-  });
-  res.status(201).json({ success: true, data: contact, message: "Contact created" });
+  try {
+    const contact = await Contact.create({
+      ownerId: req.ownerId,
+      name: input.name,
+      aliases: input.aliases,
+      phone: input.phone,
+      normalizedName
+    });
+    return res.status(201).json({ success: true, data: contact, message: "Contact created" });
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    return res.status(409).json({
+      success: false,
+      error: { code: "CONTACT_EXISTS", message: "A contact with this name already exists" }
+    });
+  }
 };
